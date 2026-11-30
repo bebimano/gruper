@@ -78,7 +78,7 @@ export function useWorkerInitials() {
         { data: userTypeRows },
         { data: roles },
       ] = await Promise.all([
-        supabase.from("profiles").select("id, username, initials, can_work_reports").order("username"),
+        supabase.from("profiles").select("id, username, can_work_reports").order("username"),
         supabase
           .from("client_equipment")
           .select("client_name, num_serie")
