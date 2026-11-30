@@ -318,152 +318,253 @@ export async function generatePdfDoc(
 
   // 4. HORAS DE TRABAJO Y JORNADAS (Tabla estructurada con cabecera oscura y columnas delimitadas)
   const numDias = r.dias?.length || 1;
-  title(numDias > 1 ? `Control de tiempos y desplazamientos (${numDias} jornadas)` : "Control de tiempos y desplazamientos");
-
-  need(12);
+  const totals = calculateReportTotals(r);
   const tableHeaderH = 6;
-  doc.setFillColor(SLATE_HEADER[0], SLATE_HEADER[1], SLATE_HEADER[2]);
-  doc.rect(M, y, contentW, tableHeaderH, "F");
 
-  // Anchos exactos de las 7 columnas (Suma = 182 mm)
-  // [32mm Día, 26mm Ida, 18mm Km Ida, 34mm Trabajo, 26mm Vuelta, 18mm Km Vta, 28mm Mano Obra]
-  const cX = {
-    dia: M + 3,
-    ida: M + 32 + 13,       // 59
-    kmIda: M + 58 + 9,      // 81
-    trabajo: M + 76 + 17,   // 107
-    vuelta: M + 110 + 13,   // 137
-    kmVuelta: M + 136 + 9,  // 159
-    manoObra: M + 154 + 14, // 182
-  };
+  if (isTaller) {
+    title(numDias > 1 ? `Control de horas de trabajo (${numDias} jornadas)` : "Control de horas de trabajo");
 
-  // Separadores verticales finos en la cabecera
-  doc.setDrawColor(51, 65, 85);
-  doc.setLineWidth(0.15);
-  [M + 32, M + 58, M + 76, M + 110, M + 136, M + 154].forEach((sepX) => {
-    doc.line(sepX, y, sepX, y + tableHeaderH);
-  });
+    need(12);
+    doc.setFillColor(SLATE_HEADER[0], SLATE_HEADER[1], SLATE_HEADER[2]);
+    doc.rect(M, y, contentW, tableHeaderH, "F");
 
-  doc.setFont("helvetica", "bold").setFontSize(7).setTextColor(255, 255, 255);
-  doc.text("DÍA / FECHA", cX.dia, y + 4.1);
-  doc.text("SALIDA (IDA)", cX.ida, y + 4.1, { align: "center" });
-  doc.text("KM IDA", cX.kmIda, y + 4.1, { align: "center" });
-  doc.text("TRABAJO", cX.trabajo, y + 4.1, { align: "center" });
-  doc.text("VUELTA", cX.vuelta, y + 4.1, { align: "center" });
-  doc.text("KM VTA", cX.kmVuelta, y + 4.1, { align: "center" });
+    // 4 columnas exactas para taller (Suma = 182 mm: 48 + 44 + 44 + 46)
+    const tX = {
+      dia: M + 3,
+      inicio: M + 48 + 22,
+      fin: M + 92 + 22,
+      manoObra: M + 136 + 23,
+    };
 
-  // Mano de Obra en celeste brillante en la cabecera
-  doc.setTextColor(56, 189, 248); // #38BDF8
-  doc.text("MANO OBRA", cX.manoObra, y + 4.1, { align: "center" });
-
-  y += tableHeaderH;
-
-  const rg = (a?: string, b?: string) => (a || b ? `${a || "—"}-${b || "—"}` : "—");
-
-  // Filas de jornadas de trabajo
-  (r.dias || []).forEach((d: Dia, idx: number) => {
-    need(7);
-
-    // Fondo alterno
-    if (idx % 2 === 1) {
-      doc.setFillColor(CARD_STRIP[0], CARD_STRIP[1], CARD_STRIP[2]);
-      doc.rect(M, y, contentW, 6.5, "F");
-    }
-
-    // Separadores verticales sutiles en los datos
-    doc.setDrawColor(BORDER_RGB[0], BORDER_RGB[1], BORDER_RGB[2]);
+    doc.setDrawColor(51, 65, 85);
     doc.setLineWidth(0.15);
-    [M + 32, M + 58, M + 76, M + 110, M + 136, M + 154].forEach((sepX) => {
-      doc.line(sepX, y, sepX, y + 6.5);
+    [M + 48, M + 92, M + 136].forEach((sepX) => {
+      doc.line(sepX, y, sepX, y + tableHeaderH);
     });
 
-    // Borde de la fila
+    doc.setFont("helvetica", "bold").setFontSize(7).setTextColor(255, 255, 255);
+    doc.text("DÍA / FECHA", tX.dia, y + 4.1);
+    doc.text("INICIO TRABAJO", tX.inicio, y + 4.1, { align: "center" });
+    doc.text("FIN TRABAJO", tX.fin, y + 4.1, { align: "center" });
+    doc.setTextColor(56, 189, 248);
+    doc.text("MANO OBRA", tX.manoObra, y + 4.1, { align: "center" });
+
+    y += tableHeaderH;
+
+    (r.dias || []).forEach((d: Dia, idx: number) => {
+      need(7);
+
+      if (idx % 2 === 1) {
+        doc.setFillColor(CARD_STRIP[0], CARD_STRIP[1], CARD_STRIP[2]);
+        doc.rect(M, y, contentW, 6.5, "F");
+      }
+
+      doc.setDrawColor(BORDER_RGB[0], BORDER_RGB[1], BORDER_RGB[2]);
+      doc.setLineWidth(0.15);
+      [M + 48, M + 92, M + 136].forEach((sepX) => {
+        doc.line(sepX, y, sepX, y + 6.5);
+      });
+
+      doc.setDrawColor(BORDER_RGB[0], BORDER_RGB[1], BORDER_RGB[2]);
+      doc.setLineWidth(0.2);
+      doc.rect(M, y, contentW, 6.5, "S");
+
+      const inicioStr = d.idaA || d.mananaDe || d.tardeDe || "—";
+      const finStr = d.vueltaDe || d.tardeA || d.mananaA || "—";
+
+      const dayWorkMin = (d.idaA && d.vueltaDe)
+        ? durationMinutes(d.idaA, d.vueltaDe)
+        : (durationMinutes(d.mananaDe, d.mananaA) + durationMinutes(d.tardeDe, d.tardeA));
+
+      const dateFormatted = d.fecha ? new Date(d.fecha).toLocaleDateString("es-ES") : "—";
+      const dayLabel = numDias > 1 ? `Día ${idx + 1} (${dateFormatted})` : dateFormatted;
+
+      doc.setFont("helvetica", "normal").setFontSize(7.5).setTextColor(TEXT_RGB[0], TEXT_RGB[1], TEXT_RGB[2]);
+      doc.text(dayLabel, tX.dia, y + 4.5);
+      doc.text(inicioStr, tX.inicio, y + 4.5, { align: "center" });
+      doc.text(finStr, tX.fin, y + 4.5, { align: "center" });
+
+      doc.setFont("helvetica", "bold").setTextColor(PRIMARY_DARK[0], PRIMARY_DARK[1], PRIMARY_DARK[2]);
+      doc.text(formatMinutes(dayWorkMin), tX.manoObra, y + 4.5, { align: "center" });
+
+      y += 6.5;
+    });
+
+    // Tarjetas resumen para taller (solo mano de obra y jornadas)
+    need(16);
+    y += 3;
+    const tallerCardW = (contentW - 3) / 2;
+    const statCardH = 13.5;
+
+    const s1X = M;
+    doc.setFillColor(ACCENT_BG[0], ACCENT_BG[1], ACCENT_BG[2]);
+    doc.roundedRect(s1X, y, tallerCardW, statCardH, 1.5, 1.5, "F");
+    doc.setDrawColor(PRIMARY_RGB[0], PRIMARY_RGB[1], PRIMARY_RGB[2]);
+    doc.setLineWidth(0.2);
+    doc.roundedRect(s1X, y, tallerCardW, statCardH, 1.5, 1.5, "S");
+    doc.setFont("helvetica", "bold").setFontSize(6.5).setTextColor(PRIMARY_DARK[0], PRIMARY_DARK[1], PRIMARY_DARK[2]);
+    doc.text("MANO DE OBRA TOTAL", s1X + tallerCardW / 2, y + 4.2, { align: "center" });
+    doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(DARK_RGB[0], DARK_RGB[1], DARK_RGB[2]);
+    doc.text(totals.formattedWorkHours || "0 h", s1X + tallerCardW / 2, y + 10, { align: "center" });
+
+    const s2X = M + tallerCardW + 3;
+    doc.setFillColor(CARD_STRIP[0], CARD_STRIP[1], CARD_STRIP[2]);
+    doc.roundedRect(s2X, y, tallerCardW, statCardH, 1.5, 1.5, "F");
     doc.setDrawColor(BORDER_RGB[0], BORDER_RGB[1], BORDER_RGB[2]);
     doc.setLineWidth(0.2);
-    doc.rect(M, y, contentW, 6.5, "S");
+    doc.roundedRect(s2X, y, tallerCardW, statCardH, 1.5, 1.5, "S");
+    doc.setFont("helvetica", "bold").setFontSize(6.5).setTextColor(MUTED_RGB[0], MUTED_RGB[1], MUTED_RGB[2]);
+    doc.text("JORNADAS EN TALLER", s2X + tallerCardW / 2, y + 4.2, { align: "center" });
+    doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(DARK_RGB[0], DARK_RGB[1], DARK_RGB[2]);
+    doc.text(`${numDias} ${numDias === 1 ? "Jornada" : "Jornadas"}`, s2X + tallerCardW / 2, y + 10, { align: "center" });
 
-    // Intervalo de trabajo en el cliente
-    let trabajoStr = "—";
-    if (d.idaA && d.vueltaDe) {
-      trabajoStr = `${d.idaA}-${d.vueltaDe}`;
-    } else {
-      const parts: string[] = [];
-      if (d.mananaDe || d.mananaA) parts.push(`${d.mananaDe || "—"}-${d.mananaA || "—"}`);
-      if (d.tardeDe || d.tardeA) parts.push(`${d.tardeDe || "—"}-${d.tardeA || "—"}`);
-      if (parts.length > 0) trabajoStr = parts.join(" / ");
-    }
+    y += statCardH + 5;
+  } else {
+    title(numDias > 1 ? `Control de tiempos y desplazamientos (${numDias} jornadas)` : "Control de tiempos y desplazamientos");
 
-    const dayWorkMin = (d.idaA && d.vueltaDe)
-      ? durationMinutes(d.idaA, d.vueltaDe)
-      : (durationMinutes(d.mananaDe, d.mananaA) + durationMinutes(d.tardeDe, d.tardeA));
+    need(12);
+    doc.setFillColor(SLATE_HEADER[0], SLATE_HEADER[1], SLATE_HEADER[2]);
+    doc.rect(M, y, contentW, tableHeaderH, "F");
 
-    const dateFormatted = d.fecha ? new Date(d.fecha).toLocaleDateString("es-ES") : "—";
-    const dayLabel = numDias > 1 ? `Día ${idx + 1} (${dateFormatted})` : dateFormatted;
+    // Anchos exactos de las 7 columnas (Suma = 182 mm)
+    // [32mm Día, 26mm Ida, 18mm Km Ida, 34mm Trabajo, 26mm Vuelta, 18mm Km Vta, 28mm Mano Obra]
+    const cX = {
+      dia: M + 3,
+      ida: M + 32 + 13,       // 59
+      kmIda: M + 58 + 9,      // 81
+      trabajo: M + 76 + 17,   // 107
+      vuelta: M + 110 + 13,   // 137
+      kmVuelta: M + 136 + 9,  // 159
+      manoObra: M + 154 + 14, // 182
+    };
 
-    doc.setFont("helvetica", "normal").setFontSize(7.5).setTextColor(TEXT_RGB[0], TEXT_RGB[1], TEXT_RGB[2]);
+    // Separadores verticales finos en la cabecera
+    doc.setDrawColor(51, 65, 85);
+    doc.setLineWidth(0.15);
+    [M + 32, M + 58, M + 76, M + 110, M + 136, M + 154].forEach((sepX) => {
+      doc.line(sepX, y, sepX, y + tableHeaderH);
+    });
 
-    doc.text(dayLabel, cX.dia, y + 4.5);
-    doc.text(rg(d.idaDe, d.idaA), cX.ida, y + 4.5, { align: "center" });
-    doc.text(d.kmIda ? `${d.kmIda} km` : "—", cX.kmIda, y + 4.5, { align: "center" });
-    doc.text(trabajoStr, cX.trabajo, y + 4.5, { align: "center" });
-    doc.text(rg(d.vueltaDe, d.vueltaA), cX.vuelta, y + 4.5, { align: "center" });
-    doc.text(d.kmVuelta ? `${d.kmVuelta} km` : "—", cX.kmVuelta, y + 4.5, { align: "center" });
+    doc.setFont("helvetica", "bold").setFontSize(7).setTextColor(255, 255, 255);
+    doc.text("DÍA / FECHA", cX.dia, y + 4.1);
+    doc.text("SALIDA (IDA)", cX.ida, y + 4.1, { align: "center" });
+    doc.text("KM IDA", cX.kmIda, y + 4.1, { align: "center" });
+    doc.text("TRABAJO", cX.trabajo, y + 4.1, { align: "center" });
+    doc.text("VUELTA", cX.vuelta, y + 4.1, { align: "center" });
+    doc.text("KM VTA", cX.kmVuelta, y + 4.1, { align: "center" });
 
-    // Mano de obra destacada en azul corporativo
-    doc.setFont("helvetica", "bold").setTextColor(PRIMARY_DARK[0], PRIMARY_DARK[1], PRIMARY_DARK[2]);
-    doc.text(formatMinutes(dayWorkMin), cX.manoObra, y + 4.5, { align: "center" });
+    // Mano de Obra en celeste brillante en la cabecera
+    doc.setTextColor(56, 189, 248); // #38BDF8
+    doc.text("MANO OBRA", cX.manoObra, y + 4.1, { align: "center" });
 
-    y += 6.5;
-  });
+    y += tableHeaderH;
 
-  // TARJETAS DE TOTALES / KPIS (3 Tarjetas métricas ejecutivas lado a lado)
-  const totals = calculateReportTotals(r);
-  need(16);
-  y += 3;
+    const rg = (a?: string, b?: string) => (a || b ? `${a || "—"}-${b || "—"}` : "—");
 
-  const statCardW = (contentW - 6) / 3; // ~58.6 mm cada tarjeta
-  const statCardH = 13.5;
+    // Filas de jornadas de trabajo
+    (r.dias || []).forEach((d: Dia, idx: number) => {
+      need(7);
 
-  // --- KPI 1: MANO DE OBRA TOTAL ---
-  const s1X = M;
-  doc.setFillColor(ACCENT_BG[0], ACCENT_BG[1], ACCENT_BG[2]);
-  doc.roundedRect(s1X, y, statCardW, statCardH, 1.5, 1.5, "F");
-  doc.setDrawColor(PRIMARY_RGB[0], PRIMARY_RGB[1], PRIMARY_RGB[2]);
-  doc.setLineWidth(0.2);
-  doc.roundedRect(s1X, y, statCardW, statCardH, 1.5, 1.5, "S");
+      // Fondo alterno
+      if (idx % 2 === 1) {
+        doc.setFillColor(CARD_STRIP[0], CARD_STRIP[1], CARD_STRIP[2]);
+        doc.rect(M, y, contentW, 6.5, "F");
+      }
 
-  doc.setFont("helvetica", "bold").setFontSize(6.5).setTextColor(PRIMARY_DARK[0], PRIMARY_DARK[1], PRIMARY_DARK[2]);
-  doc.text("MANO DE OBRA TOTAL", s1X + statCardW / 2, y + 4.2, { align: "center" });
-  doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(DARK_RGB[0], DARK_RGB[1], DARK_RGB[2]);
-  doc.text(totals.formattedWorkHours || "0 h", s1X + statCardW / 2, y + 10, { align: "center" });
+      // Separadores verticales sutiles en los datos
+      doc.setDrawColor(BORDER_RGB[0], BORDER_RGB[1], BORDER_RGB[2]);
+      doc.setLineWidth(0.15);
+      [M + 32, M + 58, M + 76, M + 110, M + 136, M + 154].forEach((sepX) => {
+        doc.line(sepX, y, sepX, y + 6.5);
+      });
 
-  // --- KPI 2: KILÓMETROS TOTALES ---
-  const s2X = M + statCardW + 3;
-  doc.setFillColor(CARD_STRIP[0], CARD_STRIP[1], CARD_STRIP[2]);
-  doc.roundedRect(s2X, y, statCardW, statCardH, 1.5, 1.5, "F");
-  doc.setDrawColor(BORDER_RGB[0], BORDER_RGB[1], BORDER_RGB[2]);
-  doc.setLineWidth(0.2);
-  doc.roundedRect(s2X, y, statCardW, statCardH, 1.5, 1.5, "S");
+      // Borde de la fila
+      doc.setDrawColor(BORDER_RGB[0], BORDER_RGB[1], BORDER_RGB[2]);
+      doc.setLineWidth(0.2);
+      doc.rect(M, y, contentW, 6.5, "S");
 
-  doc.setFont("helvetica", "bold").setFontSize(6.5).setTextColor(MUTED_RGB[0], MUTED_RGB[1], MUTED_RGB[2]);
-  doc.text("DESPLAZAMIENTO TOTAL", s2X + statCardW / 2, y + 4.2, { align: "center" });
-  doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(DARK_RGB[0], DARK_RGB[1], DARK_RGB[2]);
-  doc.text(`${totals.totalKm} Km`, s2X + statCardW / 2, y + 10, { align: "center" });
+      // Intervalo de trabajo en el cliente
+      let trabajoStr = "—";
+      if (d.idaA && d.vueltaDe) {
+        trabajoStr = `${d.idaA}-${d.vueltaDe}`;
+      } else {
+        const parts: string[] = [];
+        if (d.mananaDe || d.mananaA) parts.push(`${d.mananaDe || "—"}-${d.mananaA || "—"}`);
+        if (d.tardeDe || d.tardeA) parts.push(`${d.tardeDe || "—"}-${d.tardeA || "—"}`);
+        if (parts.length > 0) trabajoStr = parts.join(" / ");
+      }
 
-  // --- KPI 3: TIEMPO DE VIAJE TOTAL ---
-  const s3X = s2X + statCardW + 3;
-  doc.setFillColor(CARD_STRIP[0], CARD_STRIP[1], CARD_STRIP[2]);
-  doc.roundedRect(s3X, y, statCardW, statCardH, 1.5, 1.5, "F");
-  doc.setDrawColor(BORDER_RGB[0], BORDER_RGB[1], BORDER_RGB[2]);
-  doc.setLineWidth(0.2);
-  doc.roundedRect(s3X, y, statCardW, statCardH, 1.5, 1.5, "S");
+      const dayWorkMin = (d.idaA && d.vueltaDe)
+        ? durationMinutes(d.idaA, d.vueltaDe)
+        : (durationMinutes(d.mananaDe, d.mananaA) + durationMinutes(d.tardeDe, d.tardeA));
 
-  doc.setFont("helvetica", "bold").setFontSize(6.5).setTextColor(MUTED_RGB[0], MUTED_RGB[1], MUTED_RGB[2]);
-  doc.text("TIEMPO DE VIAJE", s3X + statCardW / 2, y + 4.2, { align: "center" });
-  doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(DARK_RGB[0], DARK_RGB[1], DARK_RGB[2]);
-  doc.text(totals.formattedTravelHours || "0 min", s3X + statCardW / 2, y + 10, { align: "center" });
+      const dateFormatted = d.fecha ? new Date(d.fecha).toLocaleDateString("es-ES") : "—";
+      const dayLabel = numDias > 1 ? `Día ${idx + 1} (${dateFormatted})` : dateFormatted;
 
-  y += statCardH + 5;
+      doc.setFont("helvetica", "normal").setFontSize(7.5).setTextColor(TEXT_RGB[0], TEXT_RGB[1], TEXT_RGB[2]);
+
+      doc.text(dayLabel, cX.dia, y + 4.5);
+      doc.text(rg(d.idaDe, d.idaA), cX.ida, y + 4.5, { align: "center" });
+      doc.text(d.kmIda ? `${d.kmIda} km` : "—", cX.kmIda, y + 4.5, { align: "center" });
+      doc.text(trabajoStr, cX.trabajo, y + 4.5, { align: "center" });
+      doc.text(rg(d.vueltaDe, d.vueltaA), cX.vuelta, y + 4.5, { align: "center" });
+      doc.text(d.kmVuelta ? `${d.kmVuelta} km` : "—", cX.kmVuelta, y + 4.5, { align: "center" });
+
+      // Mano de obra destacada en azul corporativo
+      doc.setFont("helvetica", "bold").setTextColor(PRIMARY_DARK[0], PRIMARY_DARK[1], PRIMARY_DARK[2]);
+      doc.text(formatMinutes(dayWorkMin), cX.manoObra, y + 4.5, { align: "center" });
+
+      y += 6.5;
+    });
+
+    // TARJETAS DE TOTALES / KPIS (3 Tarjetas métricas ejecutivas lado a lado)
+    need(16);
+    y += 3;
+
+    const statCardW = (contentW - 6) / 3; // ~58.6 mm cada tarjeta
+    const statCardH = 13.5;
+
+    // --- KPI 1: MANO DE OBRA TOTAL ---
+    const s1X = M;
+    doc.setFillColor(ACCENT_BG[0], ACCENT_BG[1], ACCENT_BG[2]);
+    doc.roundedRect(s1X, y, statCardW, statCardH, 1.5, 1.5, "F");
+    doc.setDrawColor(PRIMARY_RGB[0], PRIMARY_RGB[1], PRIMARY_RGB[2]);
+    doc.setLineWidth(0.2);
+    doc.roundedRect(s1X, y, statCardW, statCardH, 1.5, 1.5, "S");
+
+    doc.setFont("helvetica", "bold").setFontSize(6.5).setTextColor(PRIMARY_DARK[0], PRIMARY_DARK[1], PRIMARY_DARK[2]);
+    doc.text("MANO DE OBRA TOTAL", s1X + statCardW / 2, y + 4.2, { align: "center" });
+    doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(DARK_RGB[0], DARK_RGB[1], DARK_RGB[2]);
+    doc.text(totals.formattedWorkHours || "0 h", s1X + statCardW / 2, y + 10, { align: "center" });
+
+    // --- KPI 2: KILÓMETROS TOTALES ---
+    const s2X = M + statCardW + 3;
+    doc.setFillColor(CARD_STRIP[0], CARD_STRIP[1], CARD_STRIP[2]);
+    doc.roundedRect(s2X, y, statCardW, statCardH, 1.5, 1.5, "F");
+    doc.setDrawColor(BORDER_RGB[0], BORDER_RGB[1], BORDER_RGB[2]);
+    doc.setLineWidth(0.2);
+    doc.roundedRect(s2X, y, statCardW, statCardH, 1.5, 1.5, "S");
+
+    doc.setFont("helvetica", "bold").setFontSize(6.5).setTextColor(MUTED_RGB[0], MUTED_RGB[1], MUTED_RGB[2]);
+    doc.text("DESPLAZAMIENTO TOTAL", s2X + statCardW / 2, y + 4.2, { align: "center" });
+    doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(DARK_RGB[0], DARK_RGB[1], DARK_RGB[2]);
+    doc.text(`${totals.totalKm} Km`, s2X + statCardW / 2, y + 10, { align: "center" });
+
+    // --- KPI 3: TIEMPO DE VIAJE TOTAL ---
+    const s3X = s2X + statCardW + 3;
+    doc.setFillColor(CARD_STRIP[0], CARD_STRIP[1], CARD_STRIP[2]);
+    doc.roundedRect(s3X, y, statCardW, statCardH, 1.5, 1.5, "F");
+    doc.setDrawColor(BORDER_RGB[0], BORDER_RGB[1], BORDER_RGB[2]);
+    doc.setLineWidth(0.2);
+    doc.roundedRect(s3X, y, statCardW, statCardH, 1.5, 1.5, "S");
+
+    doc.setFont("helvetica", "bold").setFontSize(6.5).setTextColor(MUTED_RGB[0], MUTED_RGB[1], MUTED_RGB[2]);
+    doc.text("TIEMPO DE VIAJE", s3X + statCardW / 2, y + 4.2, { align: "center" });
+    doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(DARK_RGB[0], DARK_RGB[1], DARK_RGB[2]);
+    doc.text(totals.formattedTravelHours || "0 min", s3X + statCardW / 2, y + 10, { align: "center" });
+
+    y += statCardH + 5;
+  }
 
   // 5. TRABAJO REALIZADO (Lista estructurada y moderna)
   const validTrabajos = (r.trabajos || []).filter((x) => x.descripcion?.trim());

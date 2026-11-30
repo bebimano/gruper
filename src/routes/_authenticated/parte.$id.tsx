@@ -735,6 +735,7 @@ function Parte() {
             dias={r.dias}
             onChange={(dias) => set("dias", dias)}
             disabled={locked}
+            tipo={r.tipo}
           />
         </Section>
 

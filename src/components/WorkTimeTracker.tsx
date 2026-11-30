@@ -33,6 +33,7 @@ interface WorkTimeTrackerProps {
   dias: Dia[];
   onChange: (dias: Dia[]) => void;
   disabled?: boolean;
+  tipo?: "trabajo" | "taller";
 }
 
 type ModalType = "salida_ida" | "llegada_cliente" | "salida_cliente" | "llegada_vuelta" | null;
@@ -71,7 +72,8 @@ function formatDateShort(dateStr?: string): string {
   return d.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" });
 }
 
-export function WorkTimeTracker({ dias = [], onChange, disabled = false }: WorkTimeTrackerProps) {
+export function WorkTimeTracker({ dias = [], onChange, disabled = false, tipo = "trabajo" }: WorkTimeTrackerProps) {
+  const isTaller = tipo === "taller";
   // Ensure at least 1 day exists
   const ensuredDias: Dia[] = dias.length > 0 ? dias : [emptyDay()];
 
@@ -201,7 +203,9 @@ export function WorkTimeTracker({ dias = [], onChange, disabled = false }: WorkT
               </Badge>
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Registra los horarios y desplazamientos de cada jornada de este parte de trabajo.
+              {isTaller
+                ? "Registra las horas de trabajo de cada jornada en taller."
+                : "Registra los horarios y desplazamientos de cada jornada de este parte de trabajo."}
             </p>
           </div>
         </div>
@@ -231,7 +235,9 @@ export function WorkTimeTracker({ dias = [], onChange, disabled = false }: WorkT
           {ensuredDias.map((d, idx) => {
             const isActive = idx === validIndex;
             const dayTotals = calculateDayTotals(d);
-            const isCompleted = d.idaDe && d.idaA && d.vueltaDe && d.vueltaA;
+            const isCompleted = isTaller
+              ? Boolean((d.idaA && d.vueltaDe) || dayTotals.workMinutes > 0)
+              : Boolean(d.idaDe && d.idaA && d.vueltaDe && d.vueltaA);
 
             return (
               <button
@@ -295,7 +301,12 @@ export function WorkTimeTracker({ dias = [], onChange, disabled = false }: WorkT
                 Jornada {validIndex + 1} de {ensuredDias.length}
               </h4>
               <p className="text-[11px] text-muted-foreground">
-                Mano de obra: <strong className="text-foreground">{currentDayTotals.formattedWorkHours}</strong> · Desplazamiento: <strong className="text-foreground">{currentDayTotals.totalKm} Km</strong>
+                Mano de obra: <strong className="text-foreground">{currentDayTotals.formattedWorkHours}</strong>
+                {!isTaller && (
+                  <>
+                    {" "}· Desplazamiento: <strong className="text-foreground">{currentDayTotals.totalKm} Km</strong>
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -339,8 +350,89 @@ export function WorkTimeTracker({ dias = [], onChange, disabled = false }: WorkT
           </div>
         </div>
 
-        {/* LOS 4 BOTONES DE REGISTRO PASO A PASO */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+        {/* REGISTRO DE HORAS: MODO TALLER (SOLO HORAS DE TRABAJO) O MODO DESPLAZAMIENTO (4 PASOS) */}
+        {isTaller ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* Inicio de trabajo */}
+            <div className="rounded-xl border border-primary/40 bg-primary/5 p-3.5 space-y-2.5">
+              <div className="text-xs font-bold text-foreground flex items-center gap-2">
+                <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
+                  <Clock className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-foreground">Inicio de trabajo</p>
+                  <p className="text-[11px] font-normal text-muted-foreground">Hora de entrada en taller</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="time"
+                  value={currentDay.idaA || ""}
+                  disabled={disabled}
+                  onChange={(e) => {
+                    const updated = syncDayWorkIntervals({ ...currentDay, idaA: e.target.value });
+                    updateCurrentDay(updated);
+                  }}
+                  className="h-9 text-sm font-mono flex-1 bg-background"
+                />
+                {!disabled && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const updated = syncDayWorkIntervals({ ...currentDay, idaA: getCurrentTimeStr() });
+                      updateCurrentDay(updated);
+                    }}
+                    className="h-9 px-3 text-xs font-bold text-primary border-primary/40 hover:bg-primary/10 cursor-pointer"
+                  >
+                    Ahora
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {/* Fin de trabajo */}
+            <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/5 p-3.5 space-y-2.5">
+              <div className="text-xs font-bold text-foreground flex items-center gap-2">
+                <div className="h-8 w-8 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-foreground">Fin de trabajo</p>
+                  <p className="text-[11px] font-normal text-muted-foreground">Hora de salida en taller</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="time"
+                  value={currentDay.vueltaDe || ""}
+                  disabled={disabled}
+                  onChange={(e) => {
+                    const updated = syncDayWorkIntervals({ ...currentDay, vueltaDe: e.target.value });
+                    updateCurrentDay(updated);
+                  }}
+                  className="h-9 text-sm font-mono flex-1 bg-background"
+                />
+                {!disabled && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const updated = syncDayWorkIntervals({ ...currentDay, vueltaDe: getCurrentTimeStr() });
+                      updateCurrentDay(updated);
+                    }}
+                    className="h-9 px-3 text-xs font-bold text-emerald-600 dark:text-emerald-400 border-emerald-500/40 hover:bg-emerald-500/10 cursor-pointer"
+                  >
+                    Ahora
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           {/* BOTÓN 1: SALIDA A CLIENTE */}
           <button
             type="button"
@@ -451,6 +543,7 @@ export function WorkTimeTracker({ dias = [], onChange, disabled = false }: WorkT
             )}
           </button>
         </div>
+        )}
 
         {/* AJUSTE MANUAL OPCIONAL DE HORAS */}
         <div className="border-t border-border/60 pt-2.5">
@@ -511,7 +604,7 @@ export function WorkTimeTracker({ dias = [], onChange, disabled = false }: WorkT
       </div>
 
       {/* RESUMEN GLOBAL COMBINADO DE TODOS LOS DÍAS */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 rounded-xl bg-muted/40 p-3.5 border border-border/80">
+      <div className={`grid gap-2.5 rounded-xl bg-muted/40 p-3.5 border border-border/80 ${isTaller ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-4"}`}>
         <div>
           <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
             <Clock className="h-3 w-3 text-primary" /> Mano de obra total
@@ -524,29 +617,33 @@ export function WorkTimeTracker({ dias = [], onChange, disabled = false }: WorkT
           </span>
         </div>
 
-        <div>
-          <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-            <Gauge className="h-3 w-3 text-primary" /> Kilómetros totales
-          </span>
-          <span className="text-base sm:text-lg font-bold text-foreground">
-            {totals.totalKm} Km
-          </span>
-          <span className="block text-[10px] text-muted-foreground">
-            Suma de todos los viajes
-          </span>
-        </div>
+        {!isTaller && (
+          <>
+            <div>
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                <Gauge className="h-3 w-3 text-primary" /> Kilómetros totales
+              </span>
+              <span className="text-base sm:text-lg font-bold text-foreground">
+                {totals.totalKm} Km
+              </span>
+              <span className="block text-[10px] text-muted-foreground">
+                Suma de todos los viajes
+              </span>
+            </div>
 
-        <div>
-          <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-            <Car className="h-3 w-3 text-primary" /> Tiempo viaje total
-          </span>
-          <span className="text-base sm:text-lg font-bold text-foreground">
-            {totals.formattedTravelHours || "0 min"}
-          </span>
-          <span className="block text-[10px] text-muted-foreground">
-            Idas y vueltas
-          </span>
-        </div>
+            <div>
+              <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                <Car className="h-3 w-3 text-primary" /> Tiempo viaje total
+              </span>
+              <span className="text-base sm:text-lg font-bold text-foreground">
+                {totals.formattedTravelHours || "0 min"}
+              </span>
+              <span className="block text-[10px] text-muted-foreground">
+                Idas y vueltas
+              </span>
+            </div>
+          </>
+        )}
 
         <div>
           <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
