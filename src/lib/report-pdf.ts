@@ -256,11 +256,65 @@ export async function generatePdfDoc(
   doc.setFont("helvetica", "bold").setFontSize(8.5).setTextColor(DARK_RGB[0], DARK_RGB[1], DARK_RGB[2]);
   doc.text(r.tecnico || creatorName || "—", c2X + 13, y + 10);
 
+  const validMaquinas = (
+    r.maquinas && r.maquinas.length > 0
+      ? r.maquinas
+      : [{ codigoMaquina: r.codigoMaquina || "", numSerie: r.numSerie || "" }]
+  ).filter((m) => m.codigoMaquina?.trim() || m.numSerie?.trim());
+
   renderRow("Vehículo", r.vehiculo || "—", c2X, y + 15, halfCardW - 6);
-  renderRow("Máquina", r.codigoMaquina || "—", c2X, y + 19.5, halfCardW - 6);
-  renderRow("Nº Serie", r.numSerie || "—", c2X, y + 24, halfCardW - 6);
+  if (validMaquinas.length <= 1) {
+    renderRow("Máquina", validMaquinas[0]?.codigoMaquina || r.codigoMaquina || "—", c2X, y + 19.5, halfCardW - 6);
+    renderRow("Nº Serie", validMaquinas[0]?.numSerie || r.numSerie || "—", c2X, y + 24, halfCardW - 6);
+  } else {
+    renderRow("Equipos", `${validMaquinas.length} máquinas (detalle abajo)`, c2X, y + 19.5, halfCardW - 6);
+    renderRow("Principal", validMaquinas[0]?.codigoMaquina || "—", c2X, y + 24, halfCardW - 6);
+  }
 
   y += cardH + 5;
+
+  // 3B. TABLA DE EQUIPOS / MÁQUINAS INTERVENIDAS (solo si hay más de 1 máquina)
+  if (validMaquinas.length > 1) {
+    title(`Equipos y máquinas intervenidas (${validMaquinas.length})`);
+    need(10);
+
+    const eqHeaderH = 5.5;
+    doc.setFillColor(CARD_STRIP[0], CARD_STRIP[1], CARD_STRIP[2]);
+    doc.rect(M, y, contentW, eqHeaderH, "F");
+    doc.setDrawColor(BORDER_RGB[0], BORDER_RGB[1], BORDER_RGB[2]);
+    doc.setLineWidth(0.2);
+    doc.rect(M, y, contentW, eqHeaderH, "S");
+
+    doc.setFont("helvetica", "bold").setFontSize(7).setTextColor(MUTED_RGB[0], MUTED_RGB[1], MUTED_RGB[2]);
+    doc.text("#", M + 4, y + 3.8);
+    doc.text("MODELO / CÓDIGO DE MÁQUINA", M + 14, y + 3.8);
+    doc.text("NÚMERO DE SERIE", M + 115, y + 3.8);
+    y += eqHeaderH;
+
+    validMaquinas.forEach((maq, idx) => {
+      const rowH = 6;
+      need(rowH);
+      if (idx % 2 === 1) {
+        doc.setFillColor(CARD_STRIP[0], CARD_STRIP[1], CARD_STRIP[2]);
+        doc.rect(M, y, contentW, rowH, "F");
+      }
+      doc.setDrawColor(BORDER_RGB[0], BORDER_RGB[1], BORDER_RGB[2]);
+      doc.setLineWidth(0.15);
+      doc.rect(M, y, contentW, rowH, "S");
+
+      doc.setFont("helvetica", "bold").setFontSize(7.5).setTextColor(PRIMARY_DARK[0], PRIMARY_DARK[1], PRIMARY_DARK[2]);
+      doc.text(`${idx + 1}`, M + 4, y + 4.1);
+
+      doc.setFont("helvetica", "bold").setFontSize(7.5).setTextColor(DARK_RGB[0], DARK_RGB[1], DARK_RGB[2]);
+      doc.text(maq.codigoMaquina || "—", M + 14, y + 4.1);
+
+      doc.setFont("helvetica", "normal").setFontSize(7.5).setTextColor(TEXT_RGB[0], TEXT_RGB[1], TEXT_RGB[2]);
+      doc.text(maq.numSerie || "—", M + 115, y + 4.1);
+
+      y += rowH;
+    });
+    y += 4;
+  }
 
   // 4. HORAS DE TRABAJO Y JORNADAS (Tabla estructurada con cabecera oscura y columnas delimitadas)
   const numDias = r.dias?.length || 1;

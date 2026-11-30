@@ -3,6 +3,7 @@ export type Dia = {
   mananaDe: string; mananaA: string; tardeDe: string; tardeA: string;
   vueltaDe: string; vueltaA: string; kmVuelta: string;
 };
+export type MaquinaItem = { codigoMaquina: string; numSerie: string };
 export type Linea = { codigo: string; descripcion: string; cantidad: string };
 
 export type ReportPhoto = {
@@ -27,7 +28,8 @@ export type DietasGastos = {
 export type WorkReport = {
   tipo?: "trabajo" | "taller";
   cliente: string; direccion: string; de: string; tecnico: string; vehiculo: string;
-  codigoMaquina: string; numSerie: string; reparacion: string; suministro: string;
+  codigoMaquina: string; numSerie: string; maquinas?: MaquinaItem[];
+  reparacion: string; suministro: string;
   materiales: string; instalacion: string;
   dias: Dia[]; trabajos: Linea[]; materialesLista: Linea[];
   dietas?: DietasGastos;
@@ -36,6 +38,7 @@ export type WorkReport = {
   fotos: ReportPhoto[];
 };
 
+export const emptyMaquina = (): MaquinaItem => ({ codigoMaquina: "", numSerie: "" });
 export const emptyDia = (): Dia => ({ fecha: "", idaDe: "", idaA: "", kmIda: "", mananaDe: "", mananaA: "", tardeDe: "", tardeA: "", vueltaDe: "", vueltaA: "", kmVuelta: "" });
 export const emptyLinea = (): Linea => ({ codigo: "", descripcion: "", cantidad: "" });
 export const emptyDietas = (): DietasGastos => ({
@@ -53,6 +56,7 @@ export function emptyReport(tecnico = "", tipo: "trabajo" | "taller" = "trabajo"
   return {
     tipo,
     cliente: "", direccion: "", de: "", tecnico, vehiculo: "", codigoMaquina: "", numSerie: "",
+    maquinas: [emptyMaquina()],
     reparacion: "", suministro: "", materiales: "", instalacion: "",
     dias: [emptyDia()], trabajos: [emptyLinea()], materialesLista: [emptyLinea()],
     dietas: emptyDietas(),
@@ -64,11 +68,22 @@ export function emptyReport(tecnico = "", tipo: "trabajo" | "taller" = "trabajo"
 export function normalizeReport(d: unknown): WorkReport {
   const base = emptyReport();
   const o = (d && typeof d === "object" ? d : {}) as Partial<WorkReport>;
+  const maquinas =
+    Array.isArray(o.maquinas) && o.maquinas.length > 0
+      ? o.maquinas.map((m) => ({
+          codigoMaquina: m?.codigoMaquina ?? "",
+          numSerie: m?.numSerie ?? "",
+        }))
+      : o.codigoMaquina || o.numSerie
+      ? [{ codigoMaquina: o.codigoMaquina ?? "", numSerie: o.numSerie ?? "" }]
+      : base.maquinas;
+
   return {
     ...base,
     ...o,
     tipo: o.tipo === "taller" ? "taller" : "trabajo",
     direccion: o.direccion ?? "",
+    maquinas,
     dias: o.dias?.length ? o.dias : base.dias,
     trabajos: o.trabajos?.length ? o.trabajos : base.trabajos,
     materialesLista: o.materialesLista?.length ? o.materialesLista : base.materialesLista,

@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { useMe } from "@/lib/useRole";
-import { emptyDia, emptyLinea, emptyReport, normalizeReport, type Linea, type WorkReport } from "@/lib/work-report";
+import { emptyDia, emptyLinea, emptyMaquina, emptyReport, normalizeReport, type Linea, type MaquinaItem, type WorkReport } from "@/lib/work-report";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -576,41 +576,149 @@ function Parte() {
               )}
             </div>
 
-            <Field label="Modelo / Código máquina" {...f("codigoMaquina")} />
-            <Field label="Nº serie" {...f("numSerie")} />
+            {/* Equipos / Máquinas (permite añadir más de una máquina, modelo y nº de serie) */}
+            <div className="sm:col-span-2 space-y-2.5 pt-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground flex items-center gap-1.5">
+                  <Cpu className="h-3.5 w-3.5 text-primary" />
+                  <span>Máquinas / Equipos ({(r.maquinas?.length || 1)})</span>
+                </span>
+                {!locked && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const curr = r.maquinas?.length ? r.maquinas : [{ codigoMaquina: r.codigoMaquina || "", numSerie: r.numSerie || "" }];
+                      const next = [...curr, emptyMaquina()];
+                      const modelos = next.map((m) => m.codigoMaquina.trim()).filter(Boolean);
+                      const series = next.map((m) => m.numSerie.trim()).filter(Boolean);
+                      setR((prev) => prev ? { ...prev, maquinas: next, codigoMaquina: modelos.join(", "), numSerie: series.join(", ") } : null);
+                    }}
+                    className="h-7 px-2.5 text-xs font-semibold rounded-lg border-primary/40 text-primary hover:bg-primary/10 gap-1 print:hidden"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Añadir máquina
+                  </Button>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                {(r.maquinas?.length ? r.maquinas : [{ codigoMaquina: r.codigoMaquina || "", numSerie: r.numSerie || "" }]).map((maq, idx, arr) => {
+                  const updateAt = (patch: Partial<MaquinaItem>) => {
+                    const next = arr.map((item, j) => (j === idx ? { ...item, ...patch } : item));
+                    const modelos = next.map((m) => m.codigoMaquina.trim()).filter(Boolean);
+                    const series = next.map((m) => m.numSerie.trim()).filter(Boolean);
+                    setR((prev) => prev ? { ...prev, maquinas: next, codigoMaquina: modelos.join(", "), numSerie: series.join(", ") } : null);
+                  };
+                  const removeAt = () => {
+                    const next = arr.filter((_, j) => j !== idx);
+                    const safeNext = next.length > 0 ? next : [emptyMaquina()];
+                    const modelos = safeNext.map((m) => m.codigoMaquina.trim()).filter(Boolean);
+                    const series = safeNext.map((m) => m.numSerie.trim()).filter(Boolean);
+                    setR((prev) => prev ? { ...prev, maquinas: safeNext, codigoMaquina: modelos.join(", "), numSerie: series.join(", ") } : null);
+                  };
+
+                  return (
+                    <div
+                      key={idx}
+                      className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] gap-2.5 items-end rounded-xl border border-border/70 bg-muted/20 p-2.5"
+                    >
+                      <Field
+                        label={arr.length > 1 ? `Modelo / Código máquina #${idx + 1}` : "Modelo / Código máquina"}
+                        value={maq.codigoMaquina}
+                        onChange={(v) => updateAt({ codigoMaquina: v })}
+                      />
+                      <Field
+                        label={arr.length > 1 ? `Nº serie #${idx + 1}` : "Nº serie"}
+                        value={maq.numSerie}
+                        onChange={(v) => updateAt({ numSerie: v })}
+                      />
+                      {arr.length > 1 && !locked && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={removeAt}
+                          aria-label={`Quitar máquina ${idx + 1}`}
+                          title="Quitar máquina"
+                          className="h-9 w-9 text-muted-foreground hover:text-destructive hover:bg-destructive/10 shrink-0 print:hidden"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           {/* Machine quick-pick: shown when there are registered machines for the selected client */}
           {clientEquipment.length > 0 && (
             <div className="mt-3 rounded-lg border border-primary/20 bg-primary/5 p-3 space-y-2 print:hidden">
               <p className="text-xs font-semibold text-primary flex items-center gap-1.5">
-                <Cpu className="h-3.5 w-3.5" /> Máquinas de {r.cliente} — pulsa para rellenar modelo, nº serie y dirección:
+                <Cpu className="h-3.5 w-3.5" /> Máquinas de {r.cliente} — pulsa para añadir modelo, nº serie y dirección:
               </p>
               <div className="flex flex-wrap gap-2">
-                {clientEquipment.map((eq) => (
-                  <button
-                    key={eq.id}
-                    type="button"
-                    onClick={() => {
-                      setR((prev) => {
-                        if (!prev) return null;
-                        return {
-                          ...prev,
-                          codigoMaquina: eq.modelo || eq.tipo_maquina,
-                          numSerie: eq.num_serie,
-                          de: eq.poblacion || prev.de,
-                          direccion: eq.direccion || prev.direccion,
-                        };
-                      });
-                      toast.success(`Modelo "${eq.modelo || eq.tipo_maquina}" cargado`);
-                    }}
-                    className="rounded-lg border border-primary/30 bg-background px-3 py-1.5 text-left text-sm transition-colors hover:bg-primary/10 hover:border-primary"
-                  >
-                    <span className="font-medium">{eq.tipo_maquina}</span>
-                    {eq.modelo && <span className="ml-1.5 font-semibold text-primary">· {eq.modelo}</span>}
-                    <span className="ml-1.5 font-mono text-xs text-muted-foreground">· Nº {eq.num_serie}</span>
-                  </button>
-                ))}
+                {clientEquipment.map((eq) => {
+                  const modeloEq = eq.modelo || eq.tipo_maquina;
+                  const currList = r.maquinas?.length ? r.maquinas : [{ codigoMaquina: r.codigoMaquina || "", numSerie: r.numSerie || "" }];
+                  const alreadyAdded = currList.some(
+                    (m) => m.codigoMaquina.trim() === modeloEq.trim() && m.numSerie.trim() === (eq.num_serie || "").trim()
+                  );
+                  return (
+                    <button
+                      key={eq.id}
+                      type="button"
+                      onClick={() => {
+                        setR((prev) => {
+                          if (!prev) return null;
+                          const curr = prev.maquinas?.length
+                            ? [...prev.maquinas]
+                            : [{ codigoMaquina: prev.codigoMaquina || "", numSerie: prev.numSerie || "" }];
+
+                          const exists = curr.some(
+                            (m) => m.codigoMaquina.trim() === modeloEq.trim() && m.numSerie.trim() === (eq.num_serie || "").trim()
+                          );
+                          if (exists) {
+                            toast.info(`"${modeloEq}" ya está añadida en este parte`);
+                            return prev;
+                          }
+
+                          const emptyIdx = curr.findIndex((m) => !m.codigoMaquina.trim() && !m.numSerie.trim());
+                          if (emptyIdx !== -1) {
+                            curr[emptyIdx] = { codigoMaquina: modeloEq, numSerie: eq.num_serie };
+                          } else {
+                            curr.push({ codigoMaquina: modeloEq, numSerie: eq.num_serie });
+                          }
+
+                          const modelos = curr.map((m) => m.codigoMaquina.trim()).filter(Boolean);
+                          const series = curr.map((m) => m.numSerie.trim()).filter(Boolean);
+
+                          toast.success(`Máquina "${modeloEq}" añadida`);
+                          return {
+                            ...prev,
+                            maquinas: curr,
+                            codigoMaquina: modelos.join(", "),
+                            numSerie: series.join(", "),
+                            de: prev.de || eq.poblacion || "",
+                            direccion: prev.direccion || eq.direccion || "",
+                          };
+                        });
+                      }}
+                      className={`rounded-lg border px-3 py-1.5 text-left text-sm transition-colors ${
+                        alreadyAdded
+                          ? "border-primary bg-primary/15 text-primary"
+                          : "border-primary/30 bg-background hover:bg-primary/10 hover:border-primary"
+                      }`}
+                    >
+                      <span className="font-medium">{eq.tipo_maquina}</span>
+                      {eq.modelo && <span className="ml-1.5 font-semibold text-primary">· {eq.modelo}</span>}
+                      <span className="ml-1.5 font-mono text-xs text-muted-foreground">· Nº {eq.num_serie}</span>
+                    </button>
+                  );
+                })}
               </div>
               {/* Show address if available */}
               {(clientEquipment[0]?.direccion || clientEquipment[0]?.poblacion) && (
