@@ -19,6 +19,7 @@ import { JobNotifier } from "@/components/JobNotifier";
 import { AveriasNotifier } from "@/components/AveriasNotifier";
 import { PushRegistrar } from "@/components/PushRegistrar";
 import { IosInstallPrompt } from "@/components/IosInstallPrompt";
+import { AppUpdateNotifier } from "@/components/AppUpdateNotifier";
 
 function NotFoundComponent() {
   return (
@@ -149,6 +150,7 @@ function RootComponent() {
       <AveriasNotifier />
       <PushRegistrar />
       <IosInstallPrompt />
+      <AppUpdateNotifier />
     </QueryClientProvider>
   );
 }
