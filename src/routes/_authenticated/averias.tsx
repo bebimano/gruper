@@ -172,7 +172,7 @@ function AveriasPage() {
       const newPhotos: AveriaPhoto[] = [];
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        if (!file.type.startsWith("image/")) continue;
+        if (!file || !file.type.startsWith("image/")) continue;
         const compressedDataUrl = await compressImage(file, 900, 900, 0.65);
         newPhotos.push({
           id: `foto-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,

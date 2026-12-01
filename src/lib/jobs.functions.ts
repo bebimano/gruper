@@ -73,7 +73,7 @@ export const getJobCreatorRecipients = createServerFn({ method: "POST" })
       supabaseAdmin
         .from("profiles")
         .select("id, can_create_jobs" as any)
-        .catch(() => ({ data: [] })),
+        .then((result) => result, () => ({ data: [] })),
     ]);
 
     const ids = new Set<string>();

@@ -138,7 +138,7 @@ export function JobNotifier() {
             let averiaTitle = row.title.replace(/^\[AVERÍA\]\s*/i, "");
             if (averiaTitle.includes(":")) {
               const parts = averiaTitle.split(":");
-              machineName = parts[0].trim();
+              machineName = parts[0]?.trim() ?? "Máquina";
               averiaTitle = parts.slice(1).join(":").trim();
             }
 

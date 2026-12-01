@@ -27,7 +27,7 @@ async function openNative(url: string, onClose?: () => void) {
     const { InAppBrowser, DefaultWebViewOptions } = await import("@capacitor/inappbrowser");
     if (onClose) {
       try {
-        await InAppBrowser.addListener("close", onClose);
+        await InAppBrowser.addListener("browserClosed", onClose);
       } catch {}
     }
     await InAppBrowser.openInWebView({

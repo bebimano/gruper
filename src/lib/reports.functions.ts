@@ -407,7 +407,7 @@ export const getClientReportsSummaryAdminServer = createServerFn({ method: "POST
       if (!clientMap.has(key)) {
         clientMap.set(key, {
           displayName: clientName,
-          isRegisteredUser: registeredUsernames.has(key),
+          isRegisteredUser: registeredClientUsernames.has(key),
           partes: [],
         });
       }
@@ -615,9 +615,10 @@ export const getNextReportNumberServer = createServerFn({ method: "POST" })
 function parseTimeToMinutes(t?: string): number | null {
   if (!t) return null;
   const parts = t.trim().split(":");
-  if (parts.length < 2) return null;
-  const h = parseInt(parts[0], 10);
-  const m = parseInt(parts[1], 10);
+  const [hours, minutes] = parts;
+  if (hours === undefined || minutes === undefined) return null;
+  const h = parseInt(hours, 10);
+  const m = parseInt(minutes, 10);
   if (isNaN(h) || isNaN(m)) return null;
   return h * 60 + m;
 }
@@ -882,8 +883,8 @@ export const saveWorkerInitialsServer = createServerFn({ method: "POST" })
       .eq("client_name", key);
     if (fetchErr) throw fetchErr;
 
-    if (existingRows && existingRows.length > 0) {
-      const [first, ...rest] = existingRows;
+    const [first, ...rest] = existingRows ?? [];
+    if (first) {
       const { error } = await supabaseAdmin
         .from("client_equipment")
         .update({ num_serie: clean } as any)

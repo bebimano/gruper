@@ -1,3 +1,6 @@
+# Preview compilation
+- [x] Correct existing type errors and verify the preview and relevant tests.
+
 # Contact form
 - [x] Add contact button, form, and private stored messages in Administration.
 - [x] Verify submission and validation, then remove the test submission.

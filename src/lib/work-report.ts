@@ -76,7 +76,7 @@ export function normalizeReport(d: unknown): WorkReport {
         }))
       : o.codigoMaquina || o.numSerie
       ? [{ codigoMaquina: o.codigoMaquina ?? "", numSerie: o.numSerie ?? "" }]
-      : base.maquinas;
+      : base.maquinas ?? [emptyMaquina()];
 
   return {
     ...base,

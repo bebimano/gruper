@@ -766,7 +766,7 @@ export const sendAveriaReportEmailServer = createServerFn({ method: "POST" })
     const boundary = "gruper" + crypto.randomUUID();
     const filename = `Informe_Averia_${machineStr.replace(/[^a-zA-Z0-9_\-]/g, "_")}_${new Date().toISOString().slice(0, 10)}.pdf`;
 
-    const cleanBase64 = data.pdf.includes(",") ? data.pdf.split(",")[1] : data.pdf;
+    const cleanBase64 = data.pdf.includes(",") ? data.pdf.slice(data.pdf.indexOf(",") + 1) : data.pdf;
     const formattedPdf = cleanBase64.replace(/(.{76})/g, "$1\r\n");
 
     const subjectStr = `Informe de Avería Resuelta — ${machineStr} — ${clientStr} — Gruper`;

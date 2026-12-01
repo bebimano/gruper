@@ -248,7 +248,7 @@ export function WorkerReportConfigAdmin() {
                     onChange={(e) =>
                       setDrafts((prev) => ({
                         ...prev,
-                        [w.id]: { ...prev[w.id], yearPrefix: e.target.value },
+                        [w.id]: { ...(prev[w.id] ?? draft), yearPrefix: e.target.value },
                       }))
                     }
                     className="w-24 h-9 font-mono font-bold text-center text-sm"
@@ -267,7 +267,7 @@ export function WorkerReportConfigAdmin() {
                     onChange={(e) =>
                       setDrafts((prev) => ({
                         ...prev,
-                        [w.id]: { ...prev[w.id], nextNumber: e.target.value },
+                        [w.id]: { ...(prev[w.id] ?? draft), nextNumber: e.target.value },
                       }))
                     }
                     className="w-24 h-9 font-mono font-bold text-center text-sm"

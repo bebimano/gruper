@@ -10,6 +10,7 @@
 <!-- LOVABLE:END -->
 
 ## Architecture rules
+- Optional legacy vehicle-table typing stays local to the vehicle module and reuses the generated client, preserving fallback storage without editing generated schemas.
 - Accounts are created only by the admin (public signup disabled); usernames map to a synthetic email via src/lib/username.ts — keeps login username-only.
 - Machine visibility is enforced by RLS (machines + machine_access); admin user management runs in server functions with the service-role client after a role check.
 - Native apps are a Capacitor shell loading the published URL — so new machines/clients never need a store update.

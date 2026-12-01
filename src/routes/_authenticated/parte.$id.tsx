@@ -735,7 +735,7 @@ function Parte() {
             dias={r.dias}
             onChange={(dias) => set("dias", dias)}
             disabled={locked}
-            tipo={r.tipo}
+            {...(r.tipo ? { tipo: r.tipo } : {})}
           />
         </Section>
 
@@ -752,7 +752,7 @@ function Parte() {
 
         <Section title="Dietas y Pernoctas">
           <DietasGastosSelector
-            dietas={r.dietas}
+            {...(r.dietas ? { dietas: r.dietas } : {})}
             onChange={(dietas) => set("dietas", dietas)}
             disabled={locked}
           />

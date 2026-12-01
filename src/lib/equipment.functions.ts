@@ -213,7 +213,7 @@ export const getAllClientsAndEquipmentAdminServer = createServerFn({ method: "PO
       if (machines.length === 0) continue;
       clientsMap.set(cName, {
         name: cName,
-        username: registeredClientsSet.has(cName.toLowerCase()) ? cName : undefined,
+        ...(registeredClientsSet.has(cName.toLowerCase()) ? { username: cName } : {}),
         isRegisteredUser: registeredClientsSet.has(cName.toLowerCase()),
         machinesCount: machines.length,
         machines,

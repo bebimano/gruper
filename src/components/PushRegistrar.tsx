@@ -65,6 +65,7 @@ export function PushRegistrar() {
           console.error("ServiceWorker registration failed:", err);
         });
     }
+    return undefined;
   }, [uid, navigate]);
 
   return null;

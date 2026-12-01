@@ -1,5 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 
 export type Vehicle = {
   id: string;
@@ -9,6 +11,22 @@ export type Vehicle = {
 };
 
 const LOCAL_STORAGE_KEY = "gruper_vehicles_cache";
+
+// Optional legacy table: keep its schema local without changing generated types.
+type VehicleRow = Required<Vehicle>;
+type VehicleDatabase = Omit<Database, "public"> & {
+  public: Omit<Database["public"], "Tables"> & {
+    Tables: Database["public"]["Tables"] & {
+      vehicles: {
+        Row: VehicleRow;
+        Insert: { id?: string; name: string; matricula: string; created_at?: string };
+        Update: Partial<VehicleRow>;
+        Relationships: [];
+      };
+    };
+  };
+};
+const vehicleClient = supabase as SupabaseClient<VehicleDatabase>;
 
 function getLocalVehicles(): Vehicle[] {
   if (typeof window === "undefined") return [];
@@ -56,7 +74,7 @@ export function useVehicles() {
 
       // 1. Try querying native 'vehicles' table first (if created via migration)
       try {
-        const vRes = await supabase
+        const vRes = await vehicleClient
           .from("vehicles")
           .select("id, name, matricula, created_at")
           .order("name");
@@ -125,7 +143,7 @@ export async function addVehicle(name: string, matricula: string): Promise<Vehic
 
   // 1. Try insert into 'vehicles' table
   try {
-    const vInsert = await supabase
+    const vInsert = await vehicleClient
       .from("vehicles")
       .insert({ name: cleanName, matricula: cleanMat })
       .select("id, name, matricula, created_at")
@@ -194,7 +212,7 @@ export async function updateVehicle(id: string, name: string, matricula: string)
 
   // Try vehicles table
   try {
-    await supabase
+    await vehicleClient
       .from("vehicles")
       .update({ name: cleanName, matricula: cleanMat })
       .eq("id", id);
@@ -224,7 +242,7 @@ export async function updateVehicle(id: string, name: string, matricula: string)
 export async function deleteVehicle(id: string): Promise<void> {
   // Try vehicles table
   try {
-    await supabase.from("vehicles").delete().eq("id", id);
+    await vehicleClient.from("vehicles").delete().eq("id", id);
   } catch {
     // ignore
   }

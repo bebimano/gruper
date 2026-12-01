@@ -126,7 +126,7 @@ export function AveriasNotifier() {
     const broadcastChannel = supabase
       .channel("gruper-averias-realtime")
       .on("broadcast", { event: "new_averia" }, (event) => {
-        const p = event.payload as AveriaAlert;
+        const p = event['payload'] as AveriaAlert;
         if (p) triggerAlert(p);
       })
       .subscribe();
@@ -152,7 +152,7 @@ export function AveriasNotifier() {
           let averiaTitle = row.title.replace(/^\[AVERÍA\]\s*/i, "");
           if (averiaTitle.includes(":")) {
             const parts = averiaTitle.split(":");
-            machineName = parts[0].trim();
+            machineName = parts[0]?.trim() ?? "Máquina";
             averiaTitle = parts.slice(1).join(":").trim();
           }
 
