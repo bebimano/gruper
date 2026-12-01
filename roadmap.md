@@ -3,7 +3,7 @@
 
 # Navigation performance
 - [x] Reuse recent data and weather readings; load admin tools only when opened.
-- [ ] Verify cache invalidation tests and signed-in navigation.
+- [x] Verify cache invalidation tests and signed-in navigation (temporary test user; desktop/mobile; no duplicate profile requests on return).
 
 # Contact form
 - [x] Add contact button, form, and private stored messages in Administration.

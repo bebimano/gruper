@@ -12,6 +12,7 @@
 ## Architecture rules
 - Keep recent Query results briefly cached per router instance, preserving explicit mutation/realtime invalidation and sign-out clearing — avoids repeated navigation requests without sharing sessions.
 - Load admin tab tools with React.lazy inside Suspense — prevents unused stock and PDF tools from delaying the admin screen.
+- Admin tab selection belongs in validated Router search params; use client-side navigation from settings — avoids full document reloads and preserves navigation cache.
 - Share weather results through the query cache and reuse recent geolocation — avoids duplicate external requests when navigating.
 - Optional legacy vehicle-table typing stays local to the vehicle module and reuses the generated client, preserving fallback storage without editing generated schemas.
 - Accounts are created only by the admin (public signup disabled); usernames map to a synthetic email via src/lib/username.ts — keeps login username-only.

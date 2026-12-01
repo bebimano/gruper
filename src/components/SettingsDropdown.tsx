@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Settings,
   ChevronDown,
@@ -143,13 +144,8 @@ export function SettingsDropdown({
 }: SettingsDropdownProps) {
   const me = useMe();
   const [open, setOpen] = useState(false);
-  const [currentPath, setCurrentPath] = useState("");
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setCurrentPath(window.location.pathname);
-    }
-  }, [open]);
+  const navigate = useNavigate();
+  const currentPath = useRouterState({ select: (state) => state.location.pathname });
 
   // Solo visible para administradores
   if (!me.data?.isAdmin) return null;
@@ -159,24 +155,10 @@ export function SettingsDropdown({
   const handleSelectTab = (tabValue: string) => {
     setOpen(false);
 
-    // Notificar cambio inmediato en la página si estamos en /admin
-    if (typeof window !== "undefined") {
-      window.dispatchEvent(
-        new CustomEvent("gruper:switch-admin-tab", { detail: tabValue })
-      );
-
-      if (window.location.pathname === "/admin") {
-        const url = new URL(window.location.href);
-        url.searchParams.set("tab", tabValue);
-        window.history.replaceState({}, "", url.toString());
-      } else {
-        window.location.href = `/admin?tab=${encodeURIComponent(tabValue)}`;
-        return;
-      }
-    }
-
-    if (onTabSelect) {
+    if (isCurrentAdminPage && onTabSelect) {
       onTabSelect(tabValue);
+    } else {
+      void navigate({ to: "/admin", search: { tab: tabValue } });
     }
   };
 

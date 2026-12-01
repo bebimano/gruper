@@ -1,7 +1,7 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, type SearchSchemaInput } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, lazy, Suspense } from "react";
 import {
   ArrowLeft,
   Trash2,
@@ -106,6 +106,11 @@ function EditRequests() {
 }
 
 export const Route = createFileRoute("/_authenticated/admin")({
+  validateSearch: (search: SearchSchemaInput & { tab?: unknown }) => ({
+    tab: typeof search.tab === "string" && ADMIN_TABS.some((item) => item.value === search.tab)
+      ? search.tab
+      : "machines",
+  }),
   head: () => ({
     meta: [
       { title: "Administración — Gruper Remote" },
@@ -136,38 +141,13 @@ const ADMIN_TABS = [
   { value: "notify", label: "Avisos", icon: Bell },
 ] as const;
 
-function getInitialTab(): string {
-  if (typeof window !== "undefined") {
-    const params = new URLSearchParams(window.location.search);
-    const t = params.get("tab");
-    if (t) return t;
-  }
-  return "machines";
-}
-
 function Admin() {
   const me = useMe();
-  const [activeTab, setActiveTab] = useState<string>(getInitialTab);
-
-  // Escuchar eventos globales del desplegable para cambio instantáneo
-  useEffect(() => {
-    const handler = (e: Event) => {
-      const custom = e as CustomEvent<string>;
-      if (custom.detail) {
-        setActiveTab(custom.detail);
-      }
-    };
-    window.addEventListener("gruper:switch-admin-tab", handler);
-    return () => window.removeEventListener("gruper:switch-admin-tab", handler);
-  }, []);
+  const { tab: activeTab } = Route.useSearch();
+  const navigate = useNavigate();
 
   const handleTabChange = (val: string) => {
-    setActiveTab(val);
-    if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      url.searchParams.set("tab", val);
-      window.history.replaceState({}, "", url.toString());
-    }
+    void navigate({ to: "/admin", search: { tab: val }, replace: true });
   };
 
   if (me.isLoading) return null;
