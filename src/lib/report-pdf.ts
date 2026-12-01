@@ -262,13 +262,23 @@ export async function generatePdfDoc(
       : [{ codigoMaquina: r.codigoMaquina || "", numSerie: r.numSerie || "" }]
   ).filter((m) => m.codigoMaquina?.trim() || m.numSerie?.trim());
 
-  renderRow("Vehículo", r.vehiculo || "—", c2X, y + 15, halfCardW - 6);
-  if (validMaquinas.length <= 1) {
-    renderRow("Máquina", validMaquinas[0]?.codigoMaquina || r.codigoMaquina || "—", c2X, y + 19.5, halfCardW - 6);
-    renderRow("Nº Serie", validMaquinas[0]?.numSerie || r.numSerie || "—", c2X, y + 24, halfCardW - 6);
+  if (isTaller) {
+    if (validMaquinas.length <= 1) {
+      renderRow("Máquina", validMaquinas[0]?.codigoMaquina || r.codigoMaquina || "—", c2X, y + 15, halfCardW - 6);
+      renderRow("Nº Serie", validMaquinas[0]?.numSerie || r.numSerie || "—", c2X, y + 19.5, halfCardW - 6);
+    } else {
+      renderRow("Equipos", `${validMaquinas.length} máquinas (detalle abajo)`, c2X, y + 15, halfCardW - 6);
+      renderRow("Principal", validMaquinas[0]?.codigoMaquina || "—", c2X, y + 19.5, halfCardW - 6);
+    }
   } else {
-    renderRow("Equipos", `${validMaquinas.length} máquinas (detalle abajo)`, c2X, y + 19.5, halfCardW - 6);
-    renderRow("Principal", validMaquinas[0]?.codigoMaquina || "—", c2X, y + 24, halfCardW - 6);
+    renderRow("Vehículo", r.vehiculo || "—", c2X, y + 15, halfCardW - 6);
+    if (validMaquinas.length <= 1) {
+      renderRow("Máquina", validMaquinas[0]?.codigoMaquina || r.codigoMaquina || "—", c2X, y + 19.5, halfCardW - 6);
+      renderRow("Nº Serie", validMaquinas[0]?.numSerie || r.numSerie || "—", c2X, y + 24, halfCardW - 6);
+    } else {
+      renderRow("Equipos", `${validMaquinas.length} máquinas (detalle abajo)`, c2X, y + 19.5, halfCardW - 6);
+      renderRow("Principal", validMaquinas[0]?.codigoMaquina || "—", c2X, y + 24, halfCardW - 6);
+    }
   }
 
   y += cardH + 5;
@@ -814,7 +824,14 @@ export async function generatePdfDoc(
 
   doc.setFont("helvetica", "normal").setFontSize(7).setTextColor(DARK_RGB[0], DARK_RGB[1], DARK_RGB[2]);
   doc.text(`Técnico Responsable: ${r.tecnico || creatorName || "SAT Gruper"}`, box2X + sigBoxW / 2, y + 21, { align: "center" });
-  doc.text(`Vehículo SAT: ${r.vehiculo || "—"}   ·   Conforme y verificado`, box2X + sigBoxW / 2, y + 25.5, { align: "center" });
+  doc.text(
+    isTaller
+      ? "Taller SAT Gruper   ·   Conforme y verificado"
+      : `Vehículo SAT: ${r.vehiculo || "—"}   ·   Conforme y verificado`,
+    box2X + sigBoxW / 2,
+    y + 25.5,
+    { align: "center" }
+  );
   doc.setFont("helvetica", "italic").setFontSize(6).setTextColor(MUTED_RGB[0], MUTED_RGB[1], MUTED_RGB[2]);
   doc.text("Garantía oficial SAT Gruper Water Technologies", box2X + sigBoxW / 2, y + sigBoxH - 3, { align: "center" });
 

@@ -251,7 +251,7 @@ function Parte() {
   }
 
   function handleStartClose() {
-    if (!r!.vehiculo?.trim()) {
+    if (r!.tipo !== "taller" && !r!.vehiculo?.trim()) {
       toast.error("Debes indicar el vehículo antes de cerrar el parte");
       return;
     }
@@ -517,64 +517,66 @@ function Parte() {
             <Field label="Población (De)" required {...f("de")} />
             <Field label="Técnico" required {...f("tecnico")} />
 
-            {/* Vehículo con selector de coches y matrículas */}
-            <div className="space-y-1.5">
-              <label className="block">
-                <span className="mb-1 flex items-center justify-between text-xs font-medium text-muted-foreground">
-                  <span className="flex items-center gap-1.5">
-                    <Car className="h-3.5 w-3.5 text-primary" /> Vehículo (Coche y Matrícula) <span className="text-destructive font-bold">*</span>
-                  </span>
-                  {isAdmin && (
-                    <Link
-                      to="/admin"
-                      className="text-[11px] text-primary hover:underline font-normal print:hidden"
-                    >
-                      + Gestionar vehículos
-                    </Link>
-                  )}
-                </span>
-                <Input
-                  placeholder="Seleccionar o escribir vehículo..."
-                  list="report-vehicles"
-                  value={r.vehiculo}
-                  onChange={(e) => set("vehiculo", e.target.value)}
-                  disabled={locked}
-                />
-                <datalist id="report-vehicles">
-                  {vehicles.map((v) => (
-                    <option key={v.id} value={`${v.name} · ${v.matricula}`}>
-                      {v.matricula} - {v.name}
-                    </option>
-                  ))}
-                </datalist>
-              </label>
-
-              {/* Botones de selección rápida si hay vehículos registrados */}
-              {vehicles.length > 0 && !locked && (
-                <div className="flex flex-wrap gap-1.5 pt-0.5 print:hidden">
-                  {vehicles.map((v) => {
-                    const label = `${v.name} · ${v.matricula}`;
-                    const isSelected = r.vehiculo === label || r.vehiculo.includes(v.matricula);
-                    return (
-                      <button
-                        key={v.id}
-                        type="button"
-                        onClick={() => set("vehiculo", label)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs transition-all border ${
-                          isSelected
-                            ? "bg-primary text-primary-foreground border-primary font-semibold shadow-xs"
-                            : "bg-muted/70 text-foreground border-border hover:border-primary/50 hover:bg-muted"
-                        }`}
+            {/* Vehículo con selector de coches y matrículas (oculto en partes de taller) */}
+            {r.tipo !== "taller" && (
+              <div className="space-y-1.5">
+                <label className="block">
+                  <span className="mb-1 flex items-center justify-between text-xs font-medium text-muted-foreground">
+                    <span className="flex items-center gap-1.5">
+                      <Car className="h-3.5 w-3.5 text-primary" /> Vehículo (Coche y Matrícula) <span className="text-destructive font-bold">*</span>
+                    </span>
+                    {isAdmin && (
+                      <Link
+                        to="/admin"
+                        className="text-[11px] text-primary hover:underline font-normal print:hidden"
                       >
-                        <Car className="h-3 w-3" />
-                        <span>{v.name}</span>
-                        <span className="font-mono font-bold text-[11px] opacity-90">({v.matricula})</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
+                        + Gestionar vehículos
+                      </Link>
+                    )}
+                  </span>
+                  <Input
+                    placeholder="Seleccionar o escribir vehículo..."
+                    list="report-vehicles"
+                    value={r.vehiculo}
+                    onChange={(e) => set("vehiculo", e.target.value)}
+                    disabled={locked}
+                  />
+                  <datalist id="report-vehicles">
+                    {vehicles.map((v) => (
+                      <option key={v.id} value={`${v.name} · ${v.matricula}`}>
+                        {v.matricula} - {v.name}
+                      </option>
+                    ))}
+                  </datalist>
+                </label>
+
+                {/* Botones de selección rápida si hay vehículos registrados */}
+                {vehicles.length > 0 && !locked && (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5 print:hidden">
+                    {vehicles.map((v) => {
+                      const label = `${v.name} · ${v.matricula}`;
+                      const isSelected = r.vehiculo === label || r.vehiculo.includes(v.matricula);
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => set("vehiculo", label)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs transition-all border ${
+                            isSelected
+                              ? "bg-primary text-primary-foreground border-primary font-semibold shadow-xs"
+                              : "bg-muted/70 text-foreground border-border hover:border-primary/50 hover:bg-muted"
+                          }`}
+                        >
+                          <Car className="h-3 w-3" />
+                          <span>{v.name}</span>
+                          <span className="font-mono font-bold text-[11px] opacity-90">({v.matricula})</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Equipos / Máquinas (permite añadir más de una máquina, modelo y nº de serie) */}
             <div className="sm:col-span-2 space-y-2.5 pt-1">
