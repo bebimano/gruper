@@ -150,7 +150,7 @@ function RootComponent() {
       <AveriasNotifier />
       <PushRegistrar />
       <IosInstallPrompt />
-      <AppUpdateNotifier />
+      <AppUpdateNotifier currentCssUrl={appCss} />
     </QueryClientProvider>
   );
 }
