@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Sun, Sunset, Moon, Clock, Thermometer, Droplets } from "lucide-react";
 
 interface GreetingWeatherCardProps {
@@ -34,6 +35,7 @@ export function GreetingWeatherCard({
   subtitle,
   badge,
 }: GreetingWeatherCardProps) {
+  const queryClient = useQueryClient();
   // Reloj en tiempo real
   const [currentTime, setCurrentTime] = useState(() => {
     const now = new Date();
@@ -44,7 +46,7 @@ export function GreetingWeatherCard({
     const timer = setInterval(() => {
       const now = new Date();
       setCurrentTime(now.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }));
-    }, 1000);
+    }, 30_000);
     return () => clearInterval(timer);
   }, []);
 
@@ -59,17 +61,25 @@ export function GreetingWeatherCard({
 
     const fetchWeather = async (lat: number, lon: number) => {
       try {
-        const res = await fetch(
-          `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m`
-        );
-        if (!res.ok) return;
-        const data = await res.json();
-        if (isMounted && data.current) {
-          setWeather({
-            temperature: Math.round(data.current.temperature_2m),
-            humidity: Math.round(data.current.relative_humidity_2m),
-          });
-        }
+        const data = await queryClient.fetchQuery({
+          queryKey: ["weather", lat.toFixed(2), lon.toFixed(2)],
+          staleTime: 15 * 60_000,
+          gcTime: 30 * 60_000,
+          retry: false,
+          queryFn: async ({ signal }) => {
+            const res = await fetch(
+              `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m`,
+              { signal },
+            );
+            if (!res.ok) throw new Error("Clima no disponible");
+            const result = await res.json();
+            return {
+              temperature: typeof result.current?.temperature_2m === "number" ? Math.round(result.current.temperature_2m) : null,
+              humidity: typeof result.current?.relative_humidity_2m === "number" ? Math.round(result.current.relative_humidity_2m) : null,
+            };
+          },
+        });
+        if (isMounted) setWeather(data);
       } catch (err) {
         console.warn("No se pudo obtener información del clima:", err);
       }
@@ -88,7 +98,7 @@ export function GreetingWeatherCard({
         () => {
           // Fallback predeterminado ya cargado
         },
-        { timeout: 8000 }
+        { timeout: 8000, maximumAge: 15 * 60_000 }
       );
     }
 
@@ -100,7 +110,7 @@ export function GreetingWeatherCard({
       isMounted = false;
       clearInterval(interval);
     };
-  }, []);
+  }, [queryClient]);
 
   const { greeting, period } = getGreetingData();
   const formattedName = formatName(userName);

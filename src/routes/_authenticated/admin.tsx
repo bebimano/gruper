@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import {
   ArrowLeft,
   Trash2,
@@ -56,18 +56,19 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
-import { ContactMessages } from "@/components/ContactMessages";
-import { MaterialsAdmin } from "@/components/MaterialsAdmin";
-import { ReportContactsAdmin } from "@/components/ReportContactsAdmin";
-import { FixedEmailsAdmin } from "@/components/FixedEmailsAdmin";
-import { NotificationSettingsAdmin } from "@/components/NotificationSettingsAdmin";
-import { ClientEquipmentAdmin } from "@/components/ClientEquipmentAdmin";
-import { WorkerInitialsAdmin } from "@/components/WorkerInitialsAdmin";
-import { VehiclesAdmin } from "@/components/VehiclesAdmin";
-import { DailyWorkSummaryAdmin } from "@/components/DailyWorkSummaryAdmin";
-import { ReportNumberAdmin } from "@/components/ReportNumberAdmin";
-import { ClientReportsSummaryAdmin } from "@/components/ClientReportsSummaryAdmin";
-import { WorkerReportConfigAdmin } from "@/components/WorkerReportConfigAdmin";
+// Only download the tools for the tab the administrator actually opens.
+const ContactMessages = lazy(() => import("@/components/ContactMessages").then((m) => ({ default: m.ContactMessages })));
+const MaterialsAdmin = lazy(() => import("@/components/MaterialsAdmin").then((m) => ({ default: m.MaterialsAdmin })));
+const ReportContactsAdmin = lazy(() => import("@/components/ReportContactsAdmin").then((m) => ({ default: m.ReportContactsAdmin })));
+const FixedEmailsAdmin = lazy(() => import("@/components/FixedEmailsAdmin").then((m) => ({ default: m.FixedEmailsAdmin })));
+const NotificationSettingsAdmin = lazy(() => import("@/components/NotificationSettingsAdmin").then((m) => ({ default: m.NotificationSettingsAdmin })));
+const ClientEquipmentAdmin = lazy(() => import("@/components/ClientEquipmentAdmin").then((m) => ({ default: m.ClientEquipmentAdmin })));
+const WorkerInitialsAdmin = lazy(() => import("@/components/WorkerInitialsAdmin").then((m) => ({ default: m.WorkerInitialsAdmin })));
+const VehiclesAdmin = lazy(() => import("@/components/VehiclesAdmin").then((m) => ({ default: m.VehiclesAdmin })));
+const DailyWorkSummaryAdmin = lazy(() => import("@/components/DailyWorkSummaryAdmin").then((m) => ({ default: m.DailyWorkSummaryAdmin })));
+const ReportNumberAdmin = lazy(() => import("@/components/ReportNumberAdmin").then((m) => ({ default: m.ReportNumberAdmin })));
+const ClientReportsSummaryAdmin = lazy(() => import("@/components/ClientReportsSummaryAdmin").then((m) => ({ default: m.ClientReportsSummaryAdmin })));
+const WorkerReportConfigAdmin = lazy(() => import("@/components/WorkerReportConfigAdmin").then((m) => ({ default: m.WorkerReportConfigAdmin })));
 
 function EditRequests() {
   const qc = useQueryClient();
@@ -228,6 +229,7 @@ function Admin() {
         </div>
       </div>
 
+      <Suspense fallback={<div role="status" className="min-h-48 py-6 text-center text-sm text-muted-foreground">Cargando…</div>}>
       <Tabs value={activeTab} onValueChange={handleTabChange} className="mt-4 space-y-4">
         <TabsContent value="machines"><MachinesAdmin /></TabsContent>
         <TabsContent value="clients">
@@ -283,6 +285,7 @@ function Admin() {
         <TabsContent value="stock"><MaterialsAdmin /></TabsContent>
         <TabsContent value="notify"><NotificationSettingsAdmin /></TabsContent>
       </Tabs>
+      </Suspense>
     </main>
   );
 }
