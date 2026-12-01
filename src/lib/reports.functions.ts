@@ -791,6 +791,70 @@ export const getMyClientReportsServer = createServerFn({ method: "POST" })
   });
 
 /**
+ * Lee los perfiles de trabajadores y sus iniciales desde el servidor (sin bloqueos de RLS).
+ */
+export const getWorkerInitialsServer = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const [
+      { data: profiles, error },
+      { data: initialsRows },
+      { data: userTypeRows },
+      { data: roles },
+    ] = await Promise.all([
+      supabaseAdmin.from("profiles").select("id, username, can_work_reports").order("username"),
+      supabaseAdmin
+        .from("client_equipment")
+        .select("client_name, num_serie")
+        .like("client_name", "__INITIALS__%"),
+      supabaseAdmin
+        .from("client_equipment")
+        .select("client_name, num_serie")
+        .like("client_name", "__USER_TYPE__%"),
+      supabaseAdmin.from("user_roles").select("user_id, role"),
+    ]);
+
+    if (error) throw error;
+
+    const dbInitialsMap: Record<string, string> = {};
+    for (const row of initialsRows ?? []) {
+      const userId = String((row as any).client_name || "").replace("__INITIALS__", "");
+      const val = String((row as any).num_serie || "").trim().toUpperCase();
+      if (userId && val) dbInitialsMap[userId] = val;
+    }
+
+    const adminSet = new Set((roles ?? []).filter((r) => r.role === "admin").map((r) => r.user_id));
+    const userTypeMap: Record<string, string> = {};
+    for (const row of userTypeRows ?? []) {
+      const userId = String((row as any).client_name || "").replace("__USER_TYPE__", "");
+      const val = String((row as any).num_serie || "").trim().toLowerCase();
+      if (userId && val) userTypeMap[userId] = val;
+    }
+
+    const list: Array<{ id: string; username: string; initials: string }> = [];
+    const map: Record<string, string> = {};
+
+    for (const p of profiles ?? []) {
+      const item = p as any;
+      const finalInit = dbInitialsMap[item.id] || item.username.slice(0, 2).toUpperCase();
+      map[item.id] = finalInit;
+
+      const explicit = userTypeMap[item.id];
+      const isAdmin = adminSet.has(item.id);
+      const isWorker =
+        explicit === "worker" || (!explicit && (isAdmin || !!item.can_work_reports));
+
+      if (isWorker) {
+        list.push({ id: item.id, username: item.username, initials: finalInit });
+      }
+    }
+
+    return { list, map };
+  });
+
+/**
  * Admin: Guarda las iniciales de un trabajador en client_equipment.
  */
 export const saveWorkerInitialsServer = createServerFn({ method: "POST" })
@@ -812,18 +876,27 @@ export const saveWorkerInitialsServer = createServerFn({ method: "POST" })
     const key = `__INITIALS__${data.userId}`;
     const clean = data.initials.trim().toUpperCase();
 
-    const { data: existing } = await supabaseAdmin
+    const { data: existingRows, error: fetchErr } = await supabaseAdmin
       .from("client_equipment")
       .select("id")
-      .eq("client_name", key)
-      .maybeSingle();
+      .eq("client_name", key);
+    if (fetchErr) throw fetchErr;
 
-    if (existing) {
+    if (existingRows && existingRows.length > 0) {
+      const [first, ...rest] = existingRows;
       const { error } = await supabaseAdmin
         .from("client_equipment")
         .update({ num_serie: clean } as any)
-        .eq("id", existing.id);
+        .eq("id", first.id);
       if (error) throw error;
+
+      // Clean up any accidental duplicate rows for this key
+      if (rest.length > 0) {
+        await supabaseAdmin
+          .from("client_equipment")
+          .delete()
+          .in("id", rest.map((r) => r.id));
+      }
     } else {
       const { error } = await supabaseAdmin
         .from("client_equipment")

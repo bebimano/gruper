@@ -31,14 +31,19 @@ export function WorkerInitialsAdmin() {
   };
 
   const handleSave = async (userId: string, username: string) => {
-    const val = drafts[userId]?.trim() || "";
+    const fallback = workerList.find((w) => w.id === userId)?.initials || username.slice(0, 2).toUpperCase();
+    const val = (drafts[userId] !== undefined ? drafts[userId] : fallback).trim();
+    if (!val) {
+      toast.error("Introduce al menos una inicial");
+      return;
+    }
     setSavingId(userId);
     try {
       await saveWorkerInitials(userId, val, saveInitialsFn);
       toast.success(`Iniciales para ${username} guardadas: "${val}"`);
       qc.invalidateQueries({ queryKey: ["worker-initials"] });
-    } catch (e) {
-      toast.error("Error al guardar las iniciales");
+    } catch (e: any) {
+      toast.error(e?.message || "Error al guardar las iniciales");
     } finally {
       setSavingId(null);
     }
@@ -115,9 +120,9 @@ export function WorkerInitialsAdmin() {
                 <Button
                   size="sm"
                   variant={hasChanged ? "default" : "outline"}
-                  disabled={savingId === w.id || !hasChanged}
+                  disabled={savingId === w.id}
                   onClick={() => handleSave(w.id, w.username)}
-                  className="h-9 px-3 gap-1.5"
+                  className="h-9 px-3 gap-1.5 cursor-pointer"
                 >
                   {savingId === w.id ? (
                     <Check className="h-3.5 w-3.5 animate-spin" />

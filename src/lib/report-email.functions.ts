@@ -38,8 +38,9 @@ export const sendReportEmail = createServerFn({ method: "POST" })
     const num = rep.user_number ?? rep.number;
     const cliente = String((rep.data as { cliente?: string })?.cliente ?? "").trim();
 
-    // Fetch creator profile username + initials (from client_equipment store)
-    const { data: creatorProfile } = await context.supabase
+    // Fetch creator profile username + initials (from client_equipment store via supabaseAdmin to bypass RLS)
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: creatorProfile } = await supabaseAdmin
       .from("profiles")
       .select("username")
       .eq("id", rep.user_id)
@@ -48,12 +49,12 @@ export const sendReportEmail = createServerFn({ method: "POST" })
 
     // Load initials from client_equipment (__INITIALS__<userId>)
     const initialsKey = `__INITIALS__${rep.user_id}`;
-    const { data: initialsRow } = await context.supabase
+    const { data: initialsRows } = await supabaseAdmin
       .from("client_equipment")
       .select("num_serie")
       .eq("client_name", initialsKey)
-      .maybeSingle();
-    const dbInitials = ((initialsRow as any)?.num_serie || "").trim().toUpperCase();
+      .limit(1);
+    const dbInitials = ((initialsRows?.[0] as any)?.num_serie || "").trim().toUpperCase();
     const initials = dbInitials || creatorName.slice(0, 2).toUpperCase();
 
     // Número formateado con iniciales: BM260001
