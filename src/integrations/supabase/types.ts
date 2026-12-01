@@ -14,24 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
-      vehicles: {
+      client_equipment: {
         Row: {
+          client_name: string
           created_at: string
+          direccion: string
           id: string
-          matricula: string
-          name: string
+          modelo: string
+          num_serie: string
+          poblacion: string
+          tipo_maquina: string
         }
         Insert: {
+          client_name: string
           created_at?: string
+          direccion?: string
           id?: string
-          matricula: string
-          name: string
+          modelo?: string
+          num_serie?: string
+          poblacion?: string
+          tipo_maquina?: string
         }
         Update: {
+          client_name?: string
           created_at?: string
+          direccion?: string
           id?: string
-          matricula?: string
-          name?: string
+          modelo?: string
+          num_serie?: string
+          poblacion?: string
+          tipo_maquina?: string
         }
         Relationships: []
       }
@@ -247,7 +259,6 @@ export type Database = {
           can_work_reports: boolean
           created_at: string
           id: string
-          initials: string | null
           username: string
         }
         Insert: {
@@ -256,7 +267,6 @@ export type Database = {
           can_work_reports?: boolean
           created_at?: string
           id: string
-          initials?: string | null
           username: string
         }
         Update: {
@@ -265,7 +275,6 @@ export type Database = {
           can_work_reports?: boolean
           created_at?: string
           id?: string
-          initials?: string | null
           username?: string
         }
         Relationships: []
@@ -288,39 +297,6 @@ export type Database = {
           token?: string
           updated_at?: string
           user_id?: string
-        }
-        Relationships: []
-      }
-      client_equipment: {
-        Row: {
-          id: string
-          client_name: string
-          direccion: string
-          poblacion: string
-          tipo_maquina: string
-          modelo: string
-          num_serie: string
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          client_name: string
-          direccion?: string
-          poblacion?: string
-          tipo_maquina?: string
-          modelo?: string
-          num_serie?: string
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          client_name?: string
-          direccion?: string
-          poblacion?: string
-          tipo_maquina?: string
-          modelo?: string
-          num_serie?: string
-          created_at?: string
         }
         Relationships: []
       }
@@ -363,6 +339,35 @@ export type Database = {
         }
         Relationships: []
       }
+      report_opens: {
+        Row: {
+          id: string
+          opened_at: string
+          report_id: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          opened_at?: string
+          report_id: string
+          user_id?: string
+        }
+        Update: {
+          id?: string
+          opened_at?: string
+          report_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "report_opens_report_id_fkey"
+            columns: ["report_id"]
+            isOneToOne: false
+            referencedRelation: "work_reports"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           id: string
@@ -390,9 +395,9 @@ export type Database = {
           edit_used: boolean
           id: string
           number: number
-          user_number: number | null
           updated_at: string
           user_id: string
+          user_number: number | null
         }
         Insert: {
           closed?: boolean
@@ -402,9 +407,9 @@ export type Database = {
           edit_used?: boolean
           id?: string
           number?: number
-          user_number?: number | null
           updated_at?: string
           user_id?: string
+          user_number?: number | null
         }
         Update: {
           closed?: boolean
@@ -414,9 +419,9 @@ export type Database = {
           edit_used?: boolean
           id?: string
           number?: number
-          user_number?: number | null
           updated_at?: string
           user_id?: string
+          user_number?: number | null
         }
         Relationships: []
       }
