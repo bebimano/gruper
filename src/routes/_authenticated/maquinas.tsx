@@ -24,6 +24,7 @@ import { IndustrialHmiIcon } from "@/components/IndustrialHmiIcon";
 import { GreetingWeatherCard } from "@/components/GreetingWeatherCard";
 import { SettingsDropdown } from "@/components/SettingsDropdown";
 import { MachineHistoryDialog } from "@/components/MachineHistoryDialog";
+import { AppChangelogButton } from "@/components/AppChangelogButton";
 import logo from "@/assets/gruper-logo.png.asset.json";
 
 export const Route = createFileRoute("/_authenticated/maquinas")({
@@ -74,6 +75,7 @@ function Machines() {
       <header className="flex items-center justify-between py-3">
         <img src={logo.url} alt="Gruper" width={1076} height={343} className="h-9 sm:h-11 w-auto" />
         <div className="flex items-center gap-2 sm:gap-2.5">
+          <AppChangelogButton />
           <SettingsDropdown />
           <Button
             variant="outline"
