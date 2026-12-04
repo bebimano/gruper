@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -12,6 +13,7 @@ import {
   AlertTriangle,
   Activity,
   ClipboardList,
+  History,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/useRole";
@@ -21,6 +23,7 @@ import { ContactLink } from "@/components/ContactLink";
 import { IndustrialHmiIcon } from "@/components/IndustrialHmiIcon";
 import { GreetingWeatherCard } from "@/components/GreetingWeatherCard";
 import { SettingsDropdown } from "@/components/SettingsDropdown";
+import { MachineHistoryDialog } from "@/components/MachineHistoryDialog";
 import logo from "@/assets/gruper-logo.png.asset.json";
 
 export const Route = createFileRoute("/_authenticated/maquinas")({
@@ -39,6 +42,7 @@ export const Route = createFileRoute("/_authenticated/maquinas")({
 
 function Machines() {
   const me = useMe();
+  const [historyMachine, setHistoryMachine] = useState<{ id: string; name: string } | null>(null);
   const listDataMachines = useServerFn(listTelemetryMachines);
   const dataMachines = useQuery({ queryKey: ["telemetry-machines"], enabled: !!me.data,
     queryFn: () => listDataMachines(), staleTime: 0, refetchInterval: 15000 });
@@ -227,45 +231,63 @@ function Machines() {
         {!machines.isLoading && machinesCount > 0 && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             {machinesList.map((m) => (
-              <Link
+              <div
                 key={m.id}
-                to="/maquina/$id"
-                params={{ id: m.id }}
-                className="group flex items-center gap-3.5 sm:gap-4 rounded-2xl border border-border bg-card p-4 sm:p-4.5 shadow-xs active:scale-[0.98] transition hover:border-primary/80 hover:shadow-md cursor-pointer"
+                className="flex flex-col rounded-2xl border border-border bg-card shadow-xs transition hover:border-primary/80 hover:shadow-md overflow-hidden"
               >
-                {/* Icono HMI Industrial */}
-                <span className="grid h-13 w-13 sm:h-14 sm:w-14 shrink-0 place-items-center rounded-2xl bg-primary/10 border border-primary/20 text-primary group-hover:bg-primary/20 transition-colors shadow-2xs">
-                  <IndustrialHmiIcon className="h-8 w-8 sm:h-9 sm:w-9" />
-                </span>
-
-                <span className="flex-1 min-w-0">
-                  <span className="block font-bold text-sm sm:text-base truncate text-foreground group-hover:text-primary transition-colors">
-                    {m.name}
+                <Link
+                  to="/maquina/$id"
+                  params={{ id: m.id }}
+                  className="group flex items-center gap-3.5 sm:gap-4 p-4 sm:p-4.5 active:scale-[0.98] transition cursor-pointer flex-1"
+                >
+                  {/* Icono HMI Industrial */}
+                  <span className="grid h-13 w-13 sm:h-14 sm:w-14 shrink-0 place-items-center rounded-2xl bg-primary/10 border border-primary/20 text-primary group-hover:bg-primary/20 transition-colors shadow-2xs">
+                    <IndustrialHmiIcon className="h-8 w-8 sm:h-9 sm:w-9" />
                   </span>
 
-                  {/* Piloto LED azul del logo y texto de estado conexión activa */}
-                  <div className="flex items-center gap-1.5 mt-1">
-                    <span className="relative flex h-2.5 w-2.5 shrink-0">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary shadow-[0_0_8px_#259ffd]"></span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block font-bold text-sm sm:text-base truncate text-foreground group-hover:text-primary transition-colors">
+                      {m.name}
                     </span>
-                    <span className="text-[11px] sm:text-xs font-semibold text-foreground/90">
-                      Estado: <span className="text-primary font-bold">Conexión activa</span>
-                    </span>
-                  </div>
 
-                  {m.description && (
-                    <span className="block text-xs text-muted-foreground line-clamp-1 mt-0.5">
-                      {m.description}
-                    </span>
-                  )}
-                </span>
+                    {/* Piloto LED azul del logo y texto de estado conexión activa */}
+                    <div className="flex items-center gap-1.5 mt-1">
+                      <span className="relative flex h-2.5 w-2.5 shrink-0">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary shadow-[0_0_8px_#259ffd]"></span>
+                      </span>
+                      <span className="text-[11px] sm:text-xs font-semibold text-foreground/90">
+                        Estado: <span className="text-primary font-bold">Conexión activa</span>
+                      </span>
+                    </div>
 
-                <span className="flex items-center gap-1 text-xs font-semibold text-primary shrink-0 opacity-80 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all">
-                  <span className="hidden sm:inline">Abrir</span>
-                  <ChevronRight className="h-4 w-4" />
-                </span>
-              </Link>
+                    {m.description && (
+                      <span className="block text-xs text-muted-foreground line-clamp-1 mt-0.5">
+                        {m.description}
+                      </span>
+                    )}
+                  </span>
+
+                  <span className="flex items-center gap-1 text-xs font-semibold text-primary shrink-0 opacity-80 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all">
+                    <span className="hidden sm:inline">Abrir</span>
+                    <ChevronRight className="h-4 w-4" />
+                  </span>
+                </Link>
+
+                {me.data?.canMachineHistory && (
+                  <button
+                    type="button"
+                    onClick={() => setHistoryMachine({ id: m.id, name: m.name })}
+                    className="flex items-center justify-between gap-2 px-4 py-2.5 border-t border-border/60 bg-muted/35 hover:bg-primary/10 text-xs font-semibold text-muted-foreground hover:text-primary transition-colors cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <History className="h-3.5 w-3.5 text-primary" />
+                      Historial de partes firmados
+                    </span>
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
             ))}
           </div>
         )}
@@ -275,6 +297,11 @@ function Machines() {
         <AboutLink />
         <ContactLink />
       </footer>
+
+      <MachineHistoryDialog
+        machine={historyMachine}
+        onClose={() => setHistoryMachine(null)}
+      />
     </main>
   );
 }

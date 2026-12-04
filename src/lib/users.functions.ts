@@ -106,6 +106,7 @@ export const deleteClientUser = createServerFn({ method: "POST" })
     await supabaseAdmin.from("client_equipment").delete().eq("client_name", `__REPORT_CONFIG__${data.id}`);
     await supabaseAdmin.from("client_equipment").delete().eq("client_name", `__PERM_STOCK__${data.id}`);
     await supabaseAdmin.from("client_equipment").delete().eq("client_name", `__PERM_CLIENTS__${data.id}`);
+    await supabaseAdmin.from("client_equipment").delete().eq("client_name", `__PERM_MACHINE_HISTORY__${data.id}`);
     const { error } = await supabaseAdmin.auth.admin.deleteUser(data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -212,21 +213,24 @@ export const getMyExtraPermissions = createServerFn({ method: "GET" })
         .in("client_name", [
           `__PERM_STOCK__${context.userId}`,
           `__PERM_CLIENTS__${context.userId}`,
+          `__PERM_MACHINE_HISTORY__${context.userId}`,
         ]),
     ]);
 
     const isAdmin = !!roleRow;
     let canStock = isAdmin;
     let canCreateClients = isAdmin;
+    let canMachineHistory = isAdmin;
 
     for (const r of permRows ?? []) {
       const name = String((r as any).client_name || "");
       const enabled = String((r as any).num_serie || "") === "true";
       if (name.startsWith("__PERM_STOCK__")) canStock = isAdmin || enabled;
       if (name.startsWith("__PERM_CLIENTS__")) canCreateClients = isAdmin || enabled;
+      if (name.startsWith("__PERM_MACHINE_HISTORY__")) canMachineHistory = isAdmin || enabled;
     }
 
-    return { isAdmin, canStock, canCreateClients };
+    return { isAdmin, canStock, canCreateClients, canMachineHistory };
   });
 
 /**
@@ -238,7 +242,7 @@ export const getAdminExtraPermissions = createServerFn({ method: "GET" })
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const [{ data: stockRows }, { data: clientRows }] = await Promise.all([
+    const [{ data: stockRows }, { data: clientRows }, { data: historyRows }] = await Promise.all([
       supabaseAdmin
         .from("client_equipment")
         .select("client_name, num_serie")
@@ -247,6 +251,10 @@ export const getAdminExtraPermissions = createServerFn({ method: "GET" })
         .from("client_equipment")
         .select("client_name, num_serie")
         .like("client_name", "__PERM_CLIENTS__%"),
+      supabaseAdmin
+        .from("client_equipment")
+        .select("client_name, num_serie")
+        .like("client_name", "__PERM_MACHINE_HISTORY__%"),
     ]);
 
     const stockMap: Record<string, boolean> = {};
@@ -261,11 +269,17 @@ export const getAdminExtraPermissions = createServerFn({ method: "GET" })
       if (uid) clientsMap[uid] = String((r as any).num_serie || "") === "true";
     }
 
-    return { stockMap, clientsMap };
+    const machineHistoryMap: Record<string, boolean> = {};
+    for (const r of historyRows ?? []) {
+      const uid = String((r as any).client_name || "").replace("__PERM_MACHINE_HISTORY__", "");
+      if (uid) machineHistoryMap[uid] = String((r as any).num_serie || "") === "true";
+    }
+
+    return { stockMap, clientsMap, machineHistoryMap };
   });
 
 /**
- * Admin: Activa o desactiva un permiso extra (stock o creación de clientes) para un usuario.
+ * Admin: Activa o desactiva un permiso extra (stock, creación de clientes o historial por máquina) para un usuario.
  */
 export const setUserExtraPermission = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -273,7 +287,7 @@ export const setUserExtraPermission = createServerFn({ method: "POST" })
     z
       .object({
         userId: z.string().uuid(),
-        permission: z.enum(["stock", "clients"]),
+        permission: z.enum(["stock", "clients", "machine_history"]),
         enabled: z.boolean(),
       })
       .parse(d)
@@ -282,7 +296,12 @@ export const setUserExtraPermission = createServerFn({ method: "POST" })
     await assertAdmin(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const prefix = data.permission === "stock" ? "__PERM_STOCK__" : "__PERM_CLIENTS__";
+    const prefix =
+      data.permission === "stock"
+        ? "__PERM_STOCK__"
+        : data.permission === "clients"
+          ? "__PERM_CLIENTS__"
+          : "__PERM_MACHINE_HISTORY__";
     const key = `${prefix}${data.userId}`;
     const value = data.enabled ? "true" : "false";
 

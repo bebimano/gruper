@@ -23,7 +23,7 @@ export function useMe() {
         }),
         getMyExtraPermissions().catch((err) => {
           console.warn("Error comprobando permisos extra:", err);
-          return { isAdmin: false, canStock: false, canCreateClients: false };
+          return { isAdmin: false, canStock: false, canCreateClients: false, canMachineHistory: false };
         }),
       ]);
       const isAdmin =
@@ -36,6 +36,7 @@ export function useMe() {
       const canCreateJobs = isAdmin || jobsAccess.canCreateJobs || !!p?.can_create_jobs;
       const canStock = isAdmin || extraPerms.canStock;
       const canCreateClients = isAdmin || extraPerms.canCreateClients;
+      const canMachineHistory = isAdmin || extraPerms.canMachineHistory;
 
       return {
         id: u.user.id,
@@ -48,6 +49,7 @@ export function useMe() {
         canCreateJobs,
         canStock,
         canCreateClients,
+        canMachineHistory,
       };
     },
   });

@@ -26,6 +26,7 @@ import {
   Search,
   UserCheck,
   Settings,
+  History,
 } from "lucide-react";
 import { GreetingWeatherCard } from "@/components/GreetingWeatherCard";
 import { SettingsDropdown } from "@/components/SettingsDropdown";
@@ -503,7 +504,7 @@ function ClientsAdmin({ myId }: { myId: string }) {
         getAllAllowedFn().catch(() => []),
         getAveriaRecipientsFn().catch(() => []),
         getJobCreatorsFn().catch(() => []),
-        getExtraPermsFn().catch(() => ({ stockMap: {}, clientsMap: {} })),
+        getExtraPermsFn().catch(() => ({ stockMap: {}, clientsMap: {}, machineHistoryMap: {} })),
       ]);
       const allowedAverias = new Set(allowedAveriasList ?? []);
       const notifyRecipients = new Set(notifyRecipientsList ?? []);
@@ -533,6 +534,7 @@ function ClientsAdmin({ myId }: { myId: string }) {
           receives_averia_alerts: isAdminUser || notifyRecipients.has(item.id),
           can_stock: isAdminUser || !!extraPerms.stockMap?.[item.id],
           can_create_clients: isAdminUser || !!extraPerms.clientsMap?.[item.id],
+          can_machine_history: isAdminUser || !!extraPerms.machineHistoryMap?.[item.id],
           role: (roleMap.get(item.id) as "admin" | "client") ?? "client",
           isAdmin: isAdminUser,
           machineIds: new Set((access ?? []).filter((a) => a.user_id === item.id).map((a) => a.machine_id)),
@@ -643,10 +645,15 @@ function ClientsAdmin({ myId }: { myId: string }) {
     if (error) { err(error); return; }
     qc.invalidateQueries({ queryKey: ["admin-clients"] });
   }
-  async function toggleExtraPerm(id: string, permission: "stock" | "clients", on: boolean) {
+  async function toggleExtraPerm(id: string, permission: "stock" | "clients" | "machine_history", on: boolean) {
     try {
       await setExtraPermFn({ data: { userId: id, permission, enabled: on } });
-      const label = permission === "stock" ? "Stock de materiales" : "Creación de clientes";
+      const label =
+        permission === "stock"
+          ? "Stock de materiales"
+          : permission === "clients"
+            ? "Creación de clientes"
+            : "Historial de partes por máquina";
       toast.success(on ? `Acceso a ${label} activado` : `Acceso a ${label} desactivado`);
       qc.invalidateQueries({ queryKey: ["admin-clients"] });
       qc.invalidateQueries({ queryKey: ["me"] });
@@ -1009,6 +1016,16 @@ function ClientsAdmin({ myId }: { myId: string }) {
                     </div>
                   </div>
                   <Switch checked={c.can_create_clients} onCheckedChange={(v) => toggleExtraPerm(c.id, "clients", v)} />
+                </label>
+                <label className="flex items-center justify-between rounded-xl bg-muted/60 px-3 py-2 text-sm">
+                  <div className="flex items-center gap-2">
+                    <History className="h-4 w-4 text-primary" />
+                    <div>
+                      <span className="font-medium">Historial de partes por máquina</span>
+                      <span className="block text-xs text-muted-foreground">Permite al cliente pulsar en su máquina y ver las intervenciones firmadas del año</span>
+                    </div>
+                  </div>
+                  <Switch checked={c.can_machine_history} onCheckedChange={(v) => toggleExtraPerm(c.id, "machine_history", v)} />
                 </label>
                 {c.can_work_reports && (
                   <>

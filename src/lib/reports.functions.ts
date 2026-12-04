@@ -907,3 +907,232 @@ export const saveWorkerInitialsServer = createServerFn({ method: "POST" })
 
     return { ok: true, initials: clean };
   });
+
+/**
+ * Devuelve el historial de partes firmados de una máquina concreta a lo largo del año.
+ * Solo accesible para administradores o clientes con el permiso __PERM_MACHINE_HISTORY__ activado.
+ */
+export const getMachineSignedHistoryServer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        machineId: z.string().uuid(),
+        year: z.number().int().min(2000).max(2100).optional(),
+        includeAllClient: z.boolean().optional(),
+      })
+      .parse(d)
+  )
+  .handler(async ({ data: input, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const userId = context.userId;
+    const targetYear = input.year ?? new Date().getFullYear();
+
+    const [{ data: roleData }, { data: permRow }, { data: profile }, { data: machine }] =
+      await Promise.all([
+        supabaseAdmin
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", userId)
+          .eq("role", "admin")
+          .maybeSingle(),
+        supabaseAdmin
+          .from("client_equipment")
+          .select("num_serie")
+          .eq("client_name", `__PERM_MACHINE_HISTORY__${userId}`)
+          .maybeSingle(),
+        supabaseAdmin.from("profiles").select("id, username").eq("id", userId).maybeSingle(),
+        supabaseAdmin.from("machines").select("id, name, description").eq("id", input.machineId).maybeSingle(),
+      ]);
+
+    const isAdmin = !!roleData;
+    const hasPerm = isAdmin || String((permRow as any)?.num_serie || "") === "true";
+
+    if (!hasPerm || !machine) {
+      return {
+        authorized: hasPerm,
+        machineName: machine?.name || "",
+        reports: [] as Array<ClientViewWorkReport & { user_id: string }>,
+        availableYears: [targetYear],
+        totalHoursFormatted: "0 h",
+      };
+    }
+
+    if (!isAdmin) {
+      const { data: accessRow } = await supabaseAdmin
+        .from("machine_access")
+        .select("machine_id")
+        .eq("user_id", userId)
+        .eq("machine_id", input.machineId)
+        .maybeSingle();
+      if (!accessRow) {
+        return {
+          authorized: false,
+          machineName: machine.name,
+          reports: [] as Array<ClientViewWorkReport & { user_id: string }>,
+          availableYears: [targetYear],
+          totalHoursFormatted: "0 h",
+        };
+      }
+    }
+
+    const clientUsername = (profile?.username || "").trim();
+    const targetClientNames: string[] = [];
+    if (!isAdmin && clientUsername) {
+      targetClientNames.push(clientUsername.toLowerCase());
+      const { data: eq } = await supabaseAdmin.from("client_equipment").select("client_name");
+      for (const item of eq ?? []) {
+        const cn = (item.client_name || "").trim().toLowerCase();
+        if (
+          cn &&
+          !cn.startsWith("__") &&
+          !cn.startsWith("averia_") &&
+          (cn.includes(clientUsername.toLowerCase()) || clientUsername.toLowerCase().includes(cn))
+        ) {
+          if (!targetClientNames.includes(cn)) targetClientNames.push(cn);
+        }
+      }
+    }
+
+    const { data: allReports, error } = await supabaseAdmin
+      .from("work_reports")
+      .select("id, user_id, number, user_number, created_at, closed, data")
+      .order("created_at", { ascending: false });
+
+    if (error) throw error;
+
+    const machineNameNorm = (machine.name || "").trim().toLowerCase();
+    const machineDescNorm = (machine.description || "").trim().toLowerCase();
+    const machineTokens = `${machineNameNorm} ${machineDescNorm}`
+      .split(/[\s\-_·,/()]+/)
+      .map((t) => t.trim())
+      .filter((t) => t.length >= 3);
+
+    const matchesMachine = (d: any): boolean => {
+      if (input.includeAllClient) return true;
+      const candidates: string[] = [];
+      if (d?.codigoMaquina) candidates.push(String(d.codigoMaquina).trim().toLowerCase());
+      if (d?.numSerie) candidates.push(String(d.numSerie).trim().toLowerCase());
+      if (Array.isArray(d?.maquinas)) {
+        for (const m of d.maquinas) {
+          if (m?.codigoMaquina) candidates.push(String(m.codigoMaquina).trim().toLowerCase());
+          if (m?.numSerie) candidates.push(String(m.numSerie).trim().toLowerCase());
+        }
+      }
+      const cleanCandidates = candidates.filter(Boolean);
+      if (cleanCandidates.length === 0) return false;
+
+      return cleanCandidates.some((cand) => {
+        if (machineNameNorm && (cand.includes(machineNameNorm) || machineNameNorm.includes(cand))) {
+          return true;
+        }
+        if (machineDescNorm && (cand.includes(machineDescNorm) || machineDescNorm.includes(cand))) {
+          return true;
+        }
+        return machineTokens.some((tok) => cand.includes(tok));
+      });
+    };
+
+    // Filtrar partes firmados pertenecientes al cliente y a la máquina
+    const signedForMachine = (allReports ?? []).filter((r) => {
+      const d = r.data as any;
+      if (!d?.firma) return false;
+      if (!isAdmin) {
+        const repClient = String(d?.cliente || "").trim().toLowerCase();
+        if (!repClient) return false;
+        const belongsToClient = targetClientNames.some(
+          (target) => repClient === target || repClient.includes(target) || target.includes(repClient)
+        );
+        if (!belongsToClient) return false;
+      }
+      return matchesMachine(d);
+    });
+
+    const yearsSet = new Set<number>([new Date().getFullYear()]);
+    for (const r of signedForMachine) {
+      const y = new Date(r.created_at).getFullYear();
+      if (!isNaN(y)) yearsSet.add(y);
+    }
+    const availableYears = Array.from(yearsSet).sort((a, b) => b - a);
+
+    const yearMatched = signedForMachine.filter(
+      (r) => new Date(r.created_at).getFullYear() === targetYear
+    );
+
+    let cumulativeMinutes = 0;
+    const reports: Array<ClientViewWorkReport & { user_id: string }> = yearMatched.map((r) => {
+      const d = r.data as any;
+      const displayNumber = (r.user_number ?? r.number) as number;
+
+      let totalMin = 0;
+      if (Array.isArray(d?.dias)) {
+        for (const dia of d.dias) {
+          if (dia.idaA && dia.vueltaDe) {
+            const s = parseTimeToMinutes(dia.idaA);
+            const e = parseTimeToMinutes(dia.vueltaDe);
+            if (s !== null && e !== null && e > s) {
+              totalMin += e - s;
+              continue;
+            }
+          }
+          const mDe = parseTimeToMinutes(dia.mananaDe);
+          const mA = parseTimeToMinutes(dia.mananaA);
+          if (mDe !== null && mA !== null && mA > mDe) totalMin += mA - mDe;
+
+          const tDe = parseTimeToMinutes(dia.tardeDe);
+          const tA = parseTimeToMinutes(dia.tardeA);
+          if (tDe !== null && tA !== null && tA > tDe) totalMin += tA - tDe;
+        }
+      }
+      cumulativeMinutes += totalMin;
+
+      const h = Math.floor(totalMin / 60);
+      const m = totalMin % 60;
+      const totalHoursFormatted = m > 0 ? `${h}h ${m}m` : `${h} h`;
+
+      const trabajosList = Array.isArray(d?.trabajos)
+        ? d.trabajos
+            .filter((t: any) => t?.descripcion?.trim())
+            .map((t: any) => ({
+              descripcion: String(t.descripcion || "").trim(),
+              cantidad: String(t.cantidad || "1").trim(),
+              codigo: String(t.codigo || "").trim(),
+            }))
+        : [];
+
+      const fotosCount = Array.isArray(d?.fotos) ? d.fotos.length : 0;
+
+      return {
+        id: r.id as string,
+        user_id: r.user_id as string,
+        number: r.number as number,
+        user_number: r.user_number as number | null,
+        displayNumber,
+        created_at: r.created_at as string,
+        cliente: String(d?.cliente || clientUsername || "Cliente"),
+        tecnico: String(d?.tecnico || "").trim() || "Técnico Gruper",
+        direccion: String(d?.direccion || "").trim(),
+        data: d,
+        totalHours: totalMin / 60,
+        totalHoursFormatted,
+        hasSignature: true,
+        signerName: String(d?.firmaNombre || "").trim(),
+        signatureImage: d?.firma || null,
+        trabajosList,
+        fotosCount,
+        closed: !!r.closed,
+      };
+    });
+
+    const totalH = Math.floor(cumulativeMinutes / 60);
+    const totalM = cumulativeMinutes % 60;
+    const totalHoursFormatted = totalM > 0 ? `${totalH}h ${totalM}m` : `${totalH} h`;
+
+    return {
+      authorized: true,
+      machineName: machine.name,
+      reports,
+      availableYears,
+      totalHoursFormatted,
+    };
+  });
