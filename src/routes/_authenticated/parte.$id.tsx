@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { ArrowLeft, Plus, Printer, Trash2, X, Cpu, Download, Mail, Send, Clock, Car, FileText, Wrench, Save } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Plus, Printer, Trash2, X, Cpu, Download, Mail, Send, Clock, Car, FileText, Wrench, Save, Check } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
@@ -85,6 +85,9 @@ function Parte() {
   const [sending, setSending] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [closingConfirmOpen, setClosingConfirmOpen] = useState(false);
+  const [autoSaveStatus, setAutoSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const lastSavedJsonRef = useRef<string | null>(null);
+  const autoSavingRef = useRef(false);
   const sendFn = useServerFn(sendReportEmail);
   const notifyFn = useServerFn(notifyEvent);
   const logOpenFn = useServerFn(logReportOpen);
@@ -138,9 +141,83 @@ function Parte() {
   );
 
   useEffect(() => {
-    if (isNew && me.data && !r) setR(emptyReport(me.data.username.toUpperCase()));
-    if (!isNew && existing.data && !r) setR(normalizeReport(existing.data.data));
+    if (isNew && me.data && !r) {
+      setR(emptyReport(me.data.username.toUpperCase()));
+    }
+    if (!isNew && existing.data && !r) {
+      const normalized = normalizeReport(existing.data.data);
+      lastSavedJsonRef.current = JSON.stringify(normalized);
+      setR(normalized);
+    }
   }, [isNew, me.data, existing.data, r]);
+
+  // Autoguardado silencioso sin enviar en cuanto se introduce el cliente (trabajo o taller)
+  useEffect(() => {
+    if (!r || !me.data) return;
+    const isAlreadyClosed = !!existing.data?.closed;
+    const userIsAdmin = !!me.data.isAdmin;
+    const isLocked = isAlreadyClosed && !userIsAdmin;
+    if (isLocked || saving || sending || closingConfirmOpen || autoSavingRef.current) return;
+    if (!r.cliente?.trim()) return;
+
+    const currentJson = JSON.stringify(r);
+    if (lastSavedJsonRef.current === currentJson) return;
+
+    const timer = window.setTimeout(async () => {
+      if (autoSavingRef.current) return;
+      autoSavingRef.current = true;
+      setAutoSaveStatus("saving");
+      try {
+        const payload = r as unknown as NonNullable<Json>;
+        let res;
+        if (isNew) {
+          let userNumber: number | undefined;
+          try {
+            const numResult = await getNextNumFn();
+            userNumber = numResult.nextNumber;
+          } catch {
+            // Usar numeración por defecto si falla
+          }
+          res = await supabase
+            .from("work_reports")
+            .insert({
+              data: payload,
+              closed: false,
+              ...(userNumber !== undefined ? { user_number: userNumber } : {}),
+            })
+            .select("id, number, user_number")
+            .single();
+        } else {
+          res = await supabase
+            .from("work_reports")
+            .update({
+              data: payload,
+              closed: isAlreadyClosed,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("id", id)
+            .select("id, number, user_number")
+            .single();
+        }
+        if (res.error) throw res.error;
+        lastSavedJsonRef.current = currentJson;
+        qc.invalidateQueries({ queryKey: ["work-reports"] });
+        qc.invalidateQueries({ queryKey: ["work-report", res.data.id] });
+        if (isNew) {
+          notifyFn({ data: { event: "new_report", id: res.data.id } }).catch(() => {});
+          navigate({ to: "/parte/$id", params: { id: res.data.id }, replace: true });
+        }
+        setAutoSaveStatus("saved");
+      } catch (err) {
+        console.warn("Error en autoguardado:", err);
+        setAutoSaveStatus("idle");
+      } finally {
+        autoSavingRef.current = false;
+      }
+    }, 1100);
+
+    return () => window.clearTimeout(timer);
+  }, [r, id, isNew, saving, sending, closingConfirmOpen, existing.data?.closed, me.data]);
 
   if (!r) return <p className="p-8 text-center text-muted-foreground">{existing.isFetched && !existing.data ? "Parte no encontrado" : "Cargando…"}</p>;
 
@@ -472,6 +549,16 @@ function Parte() {
           <span>Creado por: <strong className="font-medium text-foreground">{creatorName || "—"}</strong></span>
           {existing.data?.created_at && (
             <span>· Fecha: {new Date(existing.data.created_at).toLocaleDateString("es-ES")}</span>
+          )}
+          {autoSaveStatus === "saving" && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground print:hidden">
+              Guardando…
+            </span>
+          )}
+          {autoSaveStatus === "saved" && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 animate-in fade-in print:hidden">
+              <Check className="h-3 w-3" /> Parte guardado
+            </span>
           )}
         </div>
         {closed && <p className="mt-2 text-sm text-muted-foreground">{isAdmin ? "Cerrado — como administrador puedes modificarlo." : "Cerrado — ya no se puede modificar ni borrar."}</p>}
