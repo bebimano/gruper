@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, ExternalLink, Monitor } from "lucide-react";
+import { ArrowLeft, ExternalLink, Maximize2, Monitor } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Capacitor } from "@capacitor/core";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,13 +21,37 @@ export const Route = createFileRoute("/_authenticated/maquina/$id")({
   component: Viewer,
 });
 
+async function lockLandscape() {
+  try {
+    const orientation = (window.screen as any)?.orientation;
+    if (orientation?.lock) {
+      await orientation.lock("landscape");
+    }
+  } catch {
+    // Algunos navegadores (ej. iOS Safari o sin pantalla completa) ignoran orientation.lock
+  }
+}
+
+function unlockOrientation() {
+  try {
+    const orientation = (window.screen as any)?.orientation;
+    if (orientation?.unlock) {
+      orientation.unlock();
+    }
+  } catch {}
+}
+
 // Abre la máquina en visor nativo a pantalla completa sin salir de la app
 async function openNative(url: string, onClose?: () => void) {
+  await lockLandscape();
   try {
     const { InAppBrowser, DefaultWebViewOptions } = await import("@capacitor/inappbrowser");
     if (onClose) {
       try {
-        await InAppBrowser.addListener("browserClosed", onClose);
+        await InAppBrowser.addListener("browserClosed", () => {
+          unlockOrientation();
+          onClose();
+        });
       } catch {}
     }
     await InAppBrowser.openInWebView({
@@ -39,9 +63,11 @@ async function openNative(url: string, onClose?: () => void) {
         closeButtonText: "Volver",
       },
     });
+    unlockOrientation();
     // Al cerrarse el visor en webview
     if (onClose) onClose();
   } catch (err) {
+    unlockOrientation();
     console.error("Error al abrir visor nativo:", err);
   }
 }
@@ -83,6 +109,29 @@ function Viewer() {
       void openNative(q.data.url, returnToMachines);
     }
   }, [native, q.data?.url]);
+
+  // En visor web, intentar bloquear automáticamente en horizontal (Landscape) y liberar al salir
+  useEffect(() => {
+    if (!native && q.data?.url) {
+      void lockLandscape();
+      return () => {
+        unlockOrientation();
+        if (document.fullscreenElement) {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      };
+    }
+    return undefined;
+  }, [native, q.data?.url]);
+
+  const enterLandscapeFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch {}
+    await lockLandscape();
+  };
 
   // Si el usuario regresa al foco de la app tras cerrar el VNC, volver a máquinas automáticamente
   useEffect(() => {
@@ -152,6 +201,48 @@ function Viewer() {
               <ArrowLeft className="h-4 w-4 mr-1.5 text-primary" /> Volver a máquinas
             </Link>
           </Button>
+        </div>
+      ) : !native ? (
+        <div className="fixed inset-0 z-30 bg-black flex flex-col">
+          {/* Botón flotante sutil para volver atrás */}
+          <Link
+            to="/maquinas"
+            aria-label="Volver a máquinas"
+            className="fixed top-3 left-3 z-50 inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-background/75 backdrop-blur-md px-3 py-1.5 text-xs font-semibold text-foreground shadow-lg transition-all hover:bg-background/95 hover:text-primary active:scale-95 safe-top"
+          >
+            <ArrowLeft className="h-3.5 w-3.5 text-primary" />
+            <span>Volver</span>
+          </Link>
+
+          {/* Controles flotantes sutiles (pantalla completa horizontal y abrir fuera) */}
+          <div className="fixed top-3 right-3 z-50 flex items-center gap-1.5 safe-top">
+            <button
+              type="button"
+              onClick={enterLandscapeFullscreen}
+              aria-label="Pantalla completa horizontal"
+              title="Pantalla completa horizontal"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/60 bg-background/75 backdrop-blur-md text-foreground/85 shadow-lg transition-all hover:bg-background/95 hover:text-primary active:scale-95 cursor-pointer"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={openOutside}
+              aria-label="Abrir en nueva pestaña"
+              title="Abrir en nueva pestaña"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border/60 bg-background/75 backdrop-blur-md text-foreground/85 shadow-lg transition-all hover:bg-background/95 hover:text-primary active:scale-95 cursor-pointer"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <iframe
+            src={q.data.url}
+            title={q.data.name || "Visor de máquina"}
+            className="w-full h-full flex-1 border-0 bg-white"
+            allow="fullscreen"
+            allowFullScreen
+          />
         </div>
       ) : (
         <div className="m-auto flex flex-col items-center gap-3 px-6 text-center max-w-sm">

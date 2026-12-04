@@ -41,16 +41,25 @@ export function JobNotifier() {
   useEffect(() => {
     if (!myId) return;
 
-    // Helper to send browser notification if allowed
-    const sendWebNotification = (title: string, body: string, link = "/trabajos") => {
+    // Helper to send browser/PWA notification if allowed (iOS 16.4+ PWA requires ServiceWorker showNotification)
+    const sendWebNotification = async (title: string, body: string, link = "/trabajos") => {
       try {
         if (typeof window !== "undefined" && "Notification" in window && Notification.permission === "granted") {
-          const n = new Notification(title, {
+          const opts: NotificationOptions = {
             body,
             icon: "/favicon.png",
             badge: "/favicon.png",
             tag: "job-alert",
-          });
+            data: { link },
+          };
+          if ("serviceWorker" in navigator) {
+            const reg = await navigator.serviceWorker.getRegistration();
+            if (reg && "showNotification" in reg) {
+              await reg.showNotification(title, opts);
+              return;
+            }
+          }
+          const n = new Notification(title, opts);
           n.onclick = () => {
             window.focus();
             navigate({ to: link });

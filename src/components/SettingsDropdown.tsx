@@ -147,8 +147,12 @@ export function SettingsDropdown({
   const navigate = useNavigate();
   const currentPath = useRouterState({ select: (state) => state.location.pathname });
 
-  // Solo visible para administradores
-  if (!me.data?.isAdmin) return null;
+  const isAdmin = !!me.data?.isAdmin;
+  const canStock = !!me.data?.canStock;
+  const canCreateClients = !!me.data?.canCreateClients;
+
+  // Visible para administradores o usuarios con acceso granular a Stock / Clientes
+  if (!isAdmin && !canStock && !canCreateClients) return null;
 
   const isCurrentAdminPage = currentPath === "/admin";
 
@@ -166,7 +170,14 @@ export function SettingsDropdown({
     title: string,
     category: "equipos" | "partes" | "sistema"
   ) => {
-    const items = SETTINGS_SUBMENUS.filter((s) => s.category === category);
+    const items = SETTINGS_SUBMENUS.filter((s) => {
+      if (s.category !== category) return false;
+      if (isAdmin) return true;
+      if (s.value === "stock" && canStock) return true;
+      if (s.value === "clients" && canCreateClients) return true;
+      return false;
+    });
+    if (items.length === 0) return null;
     return (
       <DropdownMenuGroup key={category} className="space-y-0.5">
         <div className="px-2 pt-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">

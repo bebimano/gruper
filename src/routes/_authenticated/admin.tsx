@@ -38,6 +38,8 @@ import {
   resetClientPassword,
   setUserRole,
   setUserTypeServer,
+  getAdminExtraPermissions,
+  setUserExtraPermission,
 } from "@/lib/users.functions";
 import { useMe } from "@/lib/useRole";
 import {
@@ -151,14 +153,26 @@ function Admin() {
     void navigate({ to: "/admin", search: { tab: val }, replace: true });
   };
 
+  const hasAdminOrExtra = !!(me.data?.isAdmin || me.data?.canStock || me.data?.canCreateClients);
+  const resolvedTab =
+    me.data?.isAdmin
+      ? activeTab
+      : activeTab === "stock" && me.data?.canStock
+        ? "stock"
+        : activeTab === "clients" && me.data?.canCreateClients
+          ? "clients"
+          : me.data?.canStock
+            ? "stock"
+            : "clients";
+
   if (me.isLoading) return null;
-  if (!me.data?.isAdmin) return <p className="p-8 text-center text-muted-foreground">No autorizado</p>;
+  if (!hasAdminOrExtra) return <p className="p-8 text-center text-muted-foreground">No autorizado</p>;
   return (
     <main className="min-h-screen bg-hero px-4 sm:px-6 md:px-8 safe-top safe-bottom max-w-5xl w-full mx-auto pb-12">
       <header className="flex items-center justify-between py-3">
         <img src={logo.url} alt="Gruper" width={1076} height={343} className="h-9 sm:h-11 w-auto" />
         <div className="flex items-center gap-2">
-          <SettingsDropdown activeTab={activeTab} onTabSelect={handleTabChange} />
+          <SettingsDropdown activeTab={resolvedTab} onTabSelect={handleTabChange} />
           <Button
             variant="outline"
             asChild
@@ -189,7 +203,7 @@ function Admin() {
       <div className="mt-5 flex items-center justify-between pb-2 border-b border-border/60">
         <div className="flex items-center gap-2.5">
           {(() => {
-            const currentTab = ADMIN_TABS.find((t) => t.value === activeTab);
+            const currentTab = ADMIN_TABS.find((t) => t.value === resolvedTab);
             const Icon = currentTab?.icon || Settings;
             return (
               <>
@@ -211,7 +225,7 @@ function Admin() {
       </div>
 
       <Suspense fallback={<div role="status" className="min-h-48 py-6 text-center text-sm text-muted-foreground">Cargando…</div>}>
-      <Tabs value={activeTab} onValueChange={handleTabChange} className="mt-4 space-y-4">
+      <Tabs value={resolvedTab} onValueChange={handleTabChange} className="mt-4 space-y-4">
         <TabsContent value="machines"><MachinesAdmin /></TabsContent>
         <TabsContent value="clients">
           <ClientsAdmin myId={me.data.id} />
@@ -461,6 +475,8 @@ function ClientsAdmin({ myId }: { myId: string }) {
   const setAveriaRecipientFn = useServerFn(setAveriaNotifyRecipient);
   const getJobCreatorsFn = useServerFn(getJobCreatorRecipients);
   const setJobCreatorFn = useServerFn(setUserCanCreateJobs);
+  const getExtraPermsFn = useServerFn(getAdminExtraPermissions);
+  const setExtraPermFn = useServerFn(setUserExtraPermission);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [newAccountType, setNewAccountType] = useState<"client" | "worker" | "admin">("client");
@@ -478,6 +494,7 @@ function ClientsAdmin({ myId }: { myId: string }) {
         allowedAveriasList,
         notifyRecipientsList,
         jobCreatorsList,
+        extraPerms,
       ] = await Promise.all([
         supabase.from("profiles").select("*").order("username"),
         supabase.from("machine_access").select("user_id, machine_id"),
@@ -486,6 +503,7 @@ function ClientsAdmin({ myId }: { myId: string }) {
         getAllAllowedFn().catch(() => []),
         getAveriaRecipientsFn().catch(() => []),
         getJobCreatorsFn().catch(() => []),
+        getExtraPermsFn().catch(() => ({ stockMap: {}, clientsMap: {} })),
       ]);
       const allowedAverias = new Set(allowedAveriasList ?? []);
       const notifyRecipients = new Set(notifyRecipientsList ?? []);
@@ -513,6 +531,8 @@ function ClientsAdmin({ myId }: { myId: string }) {
           can_averias: !!item.can_averias || allowedAverias.has(item.id),
           can_create_jobs: isAdminUser || !!item.can_create_jobs || jobCreators.has(item.id),
           receives_averia_alerts: isAdminUser || notifyRecipients.has(item.id),
+          can_stock: isAdminUser || !!extraPerms.stockMap?.[item.id],
+          can_create_clients: isAdminUser || !!extraPerms.clientsMap?.[item.id],
           role: (roleMap.get(item.id) as "admin" | "client") ?? "client",
           isAdmin: isAdminUser,
           machineIds: new Set((access ?? []).filter((a) => a.user_id === item.id).map((a) => a.machine_id)),
@@ -622,6 +642,17 @@ function ClientsAdmin({ myId }: { myId: string }) {
     const { error } = await supabase.from("profiles").update({ can_work_reports: on }).eq("id", id);
     if (error) { err(error); return; }
     qc.invalidateQueries({ queryKey: ["admin-clients"] });
+  }
+  async function toggleExtraPerm(id: string, permission: "stock" | "clients", on: boolean) {
+    try {
+      await setExtraPermFn({ data: { userId: id, permission, enabled: on } });
+      const label = permission === "stock" ? "Stock de materiales" : "Creación de clientes";
+      toast.success(on ? `Acceso a ${label} activado` : `Acceso a ${label} desactivado`);
+      qc.invalidateQueries({ queryKey: ["admin-clients"] });
+      qc.invalidateQueries({ queryKey: ["me"] });
+    } catch (e) {
+      err(e);
+    }
   }
   async function remove(id: string, name: string) {
     if (!confirm(`¿Eliminar al usuario ${name}?`)) return;
@@ -958,6 +989,26 @@ function ClientsAdmin({ myId }: { myId: string }) {
                     </div>
                   </div>
                   <Switch checked={c.receives_averia_alerts} onCheckedChange={(v) => toggleAveriaAlerts(c.id, v)} />
+                </label>
+                <label className="flex items-center justify-between rounded-xl bg-muted/60 px-3 py-2 text-sm">
+                  <div className="flex items-center gap-2">
+                    <Package className="h-4 w-4 text-primary" />
+                    <div>
+                      <span className="font-medium">Stock de materiales</span>
+                      <span className="block text-xs text-muted-foreground">Permite gestionar el inventario de materiales y repuestos</span>
+                    </div>
+                  </div>
+                  <Switch checked={c.can_stock} onCheckedChange={(v) => toggleExtraPerm(c.id, "stock", v)} />
+                </label>
+                <label className="flex items-center justify-between rounded-xl bg-muted/60 px-3 py-2 text-sm">
+                  <div className="flex items-center gap-2">
+                    <Building2 className="h-4 w-4 text-primary" />
+                    <div>
+                      <span className="font-medium">Creación de clientes</span>
+                      <span className="block text-xs text-muted-foreground">Permite dar de alta y gestionar clientes en el panel</span>
+                    </div>
+                  </div>
+                  <Switch checked={c.can_create_clients} onCheckedChange={(v) => toggleExtraPerm(c.id, "clients", v)} />
                 </label>
                 {c.can_work_reports && (
                   <>

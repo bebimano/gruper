@@ -104,6 +104,8 @@ export const deleteClientUser = createServerFn({ method: "POST" })
     await supabaseAdmin.from("client_equipment").delete().eq("client_name", `__USER_TYPE__${data.id}`);
     await supabaseAdmin.from("client_equipment").delete().eq("client_name", `__INITIALS__${data.id}`);
     await supabaseAdmin.from("client_equipment").delete().eq("client_name", `__REPORT_CONFIG__${data.id}`);
+    await supabaseAdmin.from("client_equipment").delete().eq("client_name", `__PERM_STOCK__${data.id}`);
+    await supabaseAdmin.from("client_equipment").delete().eq("client_name", `__PERM_CLIENTS__${data.id}`);
     const { error } = await supabaseAdmin.auth.admin.deleteUser(data.id);
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -188,4 +190,131 @@ export const resetClientPassword = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin.auth.admin.updateUserById(data.id, { password: data.password });
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+/**
+ * Devuelve los permisos extra (stock de materiales y creación de clientes) del usuario actual.
+ */
+export const getMyExtraPermissions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: roleRow }, { data: permRows }] = await Promise.all([
+      supabaseAdmin
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", context.userId)
+        .eq("role", "admin")
+        .maybeSingle(),
+      supabaseAdmin
+        .from("client_equipment")
+        .select("client_name, num_serie")
+        .in("client_name", [
+          `__PERM_STOCK__${context.userId}`,
+          `__PERM_CLIENTS__${context.userId}`,
+        ]),
+    ]);
+
+    const isAdmin = !!roleRow;
+    let canStock = isAdmin;
+    let canCreateClients = isAdmin;
+
+    for (const r of permRows ?? []) {
+      const name = String((r as any).client_name || "");
+      const enabled = String((r as any).num_serie || "") === "true";
+      if (name.startsWith("__PERM_STOCK__")) canStock = isAdmin || enabled;
+      if (name.startsWith("__PERM_CLIENTS__")) canCreateClients = isAdmin || enabled;
+    }
+
+    return { isAdmin, canStock, canCreateClients };
+  });
+
+/**
+ * Admin: Lee los permisos extra (stock y creación de clientes) de todos los usuarios.
+ */
+export const getAdminExtraPermissions = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const [{ data: stockRows }, { data: clientRows }] = await Promise.all([
+      supabaseAdmin
+        .from("client_equipment")
+        .select("client_name, num_serie")
+        .like("client_name", "__PERM_STOCK__%"),
+      supabaseAdmin
+        .from("client_equipment")
+        .select("client_name, num_serie")
+        .like("client_name", "__PERM_CLIENTS__%"),
+    ]);
+
+    const stockMap: Record<string, boolean> = {};
+    for (const r of stockRows ?? []) {
+      const uid = String((r as any).client_name || "").replace("__PERM_STOCK__", "");
+      if (uid) stockMap[uid] = String((r as any).num_serie || "") === "true";
+    }
+
+    const clientsMap: Record<string, boolean> = {};
+    for (const r of clientRows ?? []) {
+      const uid = String((r as any).client_name || "").replace("__PERM_CLIENTS__", "");
+      if (uid) clientsMap[uid] = String((r as any).num_serie || "") === "true";
+    }
+
+    return { stockMap, clientsMap };
+  });
+
+/**
+ * Admin: Activa o desactiva un permiso extra (stock o creación de clientes) para un usuario.
+ */
+export const setUserExtraPermission = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        userId: z.string().uuid(),
+        permission: z.enum(["stock", "clients"]),
+        enabled: z.boolean(),
+      })
+      .parse(d)
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const prefix = data.permission === "stock" ? "__PERM_STOCK__" : "__PERM_CLIENTS__";
+    const key = `${prefix}${data.userId}`;
+    const value = data.enabled ? "true" : "false";
+
+    const { data: existingRows, error: fetchErr } = await supabaseAdmin
+      .from("client_equipment")
+      .select("id")
+      .eq("client_name", key);
+    if (fetchErr) throw fetchErr;
+
+    if (existingRows && existingRows.length > 0) {
+      const [first, ...rest] = existingRows;
+      const { error } = await supabaseAdmin
+        .from("client_equipment")
+        .update({ num_serie: value } as any)
+        .eq("id", first.id);
+      if (error) throw error;
+      if (rest.length > 0) {
+        await supabaseAdmin
+          .from("client_equipment")
+          .delete()
+          .in("id", rest.map((r) => r.id));
+      }
+    } else {
+      const { error } = await supabaseAdmin
+        .from("client_equipment")
+        .insert({
+          client_name: key,
+          tipo_maquina: "user_permission",
+          num_serie: value,
+        } as any);
+      if (error) throw error;
+    }
+
+    return { ok: true, userId: data.userId, permission: data.permission, enabled: data.enabled };
   });
