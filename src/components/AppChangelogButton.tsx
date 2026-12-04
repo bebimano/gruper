@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-const LATEST_CHANGELOG_ID = "2026-12-04";
+const LATEST_CHANGELOG_ID = "2026-12-04-v2";
 const SEEN_KEY = "gruper_changelog_seen_version";
 
 type ChangeType = "Nuevo" | "Mejorado" | "Diseño";
@@ -33,6 +33,11 @@ const CHANGELOG_GROUPS: ChangeGroup[] = [
     icon: Palette,
     items: [
       {
+        type: "Nuevo",
+        title: "Modo oscuro automático",
+        description: "Detecta el modo oscuro del móvil y adapta toda la aplicación al instante.",
+      },
+      {
         type: "Diseño",
         title: "Menú principal renovado",
         description: "Todos los botones con el mismo tamaño, orden y estilo moderno.",
@@ -54,14 +59,19 @@ const CHANGELOG_GROUPS: ChangeGroup[] = [
         description: "Consulta las intervenciones firmadas del año desde cada máquina.",
       },
       {
+        type: "Nuevo",
+        title: "Datos de máquinas en vivo",
+        description: "Visualización de telemetría y estado de tus equipos en tiempo real.",
+      },
+      {
         type: "Mejorado",
         title: "Visor en formato horizontal",
         description: "Las pantallas remotas se abren en apaisado con botón sutil para volver.",
       },
       {
-        type: "Nuevo",
-        title: "Avisos de nueva versión",
-        description: "Notificación automática cuando hay mejoras listas para actualizar.",
+        type: "Mejorado",
+        title: "Avisos en móvil y actualización automática",
+        description: "Notificación emergente y en barra de estado cuando hay nueva versión.",
       },
     ],
   },
@@ -202,7 +212,7 @@ export function AppChangelogButton() {
           <div className="p-3.5 border-t border-border/70 bg-card flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-              App actualizada a la última versión
+              Actualizado · 04/12/2026
             </span>
             <Button
               type="button"
