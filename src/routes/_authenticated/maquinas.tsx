@@ -11,6 +11,7 @@ import {
   Wrench,
   AlertTriangle,
   Activity,
+  ClipboardList,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/useRole";
@@ -98,82 +99,87 @@ function Machines() {
         />
       </div>
 
-      {/* Accesos directos limpios y en azul uniforme */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-4 sm:mt-5">
-        {(me.data?.isAdmin || !!dataMachines.data?.length) && (
-          <Button asChild variant="outline" className="h-auto justify-start gap-3 py-4">
-            <Link to="/telemetria"><Activity className="text-primary" />Datos de máquinas<ChevronRight className="ml-auto" /></Link>
-          </Button>
-        )}
-        {/* Acceso para el cliente: Mis Partes de Trabajo */}
-        <Link
-          to="/mis-partes"
-          className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 hover:border-primary/50 hover:bg-muted/60 transition-all shadow-xs active:scale-[0.99] cursor-pointer group"
-        >
-          <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0 group-hover:bg-primary group-hover:text-primary-foreground transition-colors shadow-2xs">
-            <FileText className="h-5 w-5" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <span className="block font-bold text-sm text-foreground group-hover:text-primary transition-colors">
-              Mis Partes de Trabajo
-            </span>
-            <span className="block text-xs text-muted-foreground truncate">
-              {me.data?.isAdmin
-                ? "Vista de cliente: horas, firmas y PDFs"
-                : "Partes de tu empresa, firmas y PDFs"}
-            </span>
-          </div>
-          <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
-        </Link>
+      {/* Menú principal moderno con botones 100% uniformes */}
+      <section className="mt-5 sm:mt-6">
+        <div className="flex items-center justify-between mb-3 px-0.5">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            Menú principal
+          </h2>
+        </div>
 
-        {me.data?.canReports && (
-          <Link
-            to="/partes"
-            className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 hover:bg-muted/60 transition-colors shadow-xs active:scale-[0.99] cursor-pointer"
-          >
-            <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
-              <FileText className="h-5 w-5" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <span className="block font-semibold text-sm text-foreground">Gestión de partes</span>
-              <span className="block text-xs text-muted-foreground">Redactar y gestionar partes</span>
-            </div>
-            <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
-          </Link>
-        )}
-        <Link
-          to="/trabajos"
-          className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 hover:bg-muted/60 transition-colors shadow-xs active:scale-[0.99] cursor-pointer"
-        >
-          <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
-            <Wrench className="h-5 w-5" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <span className="block font-semibold text-sm text-foreground">Trabajos</span>
-            <span className="block text-xs text-muted-foreground">Estado y tareas del servicio</span>
-          </div>
-          <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
-        </Link>
-        {(me.data?.isAdmin || me.data?.canAverias) && (
-          <Link
-            to="/averias"
-            className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3 hover:border-primary/40 hover:bg-muted/60 transition-colors shadow-xs group active:scale-[0.99] cursor-pointer"
-          >
-            <div className="p-2.5 rounded-xl bg-primary/10 text-primary shrink-0">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <span className="block font-semibold text-sm text-foreground group-hover:text-primary transition-colors">
-                Averías / Fallos
-              </span>
-              <span className="block text-xs text-muted-foreground">
-                {me.data?.isAdmin ? "Gestionar avisos de avería" : "Avisar de avería con fotos"}
-              </span>
-            </div>
-            <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
-          </Link>
-        )}
-      </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {[
+            ...(me.data?.isAdmin || !!dataMachines.data?.length
+              ? [
+                  {
+                    to: "/telemetria",
+                    icon: Activity,
+                    title: "Datos de máquinas",
+                    subtitle: "Telemetría y estado en tiempo real",
+                  },
+                ]
+              : []),
+            {
+              to: "/mis-partes",
+              icon: FileText,
+              title: "Mis Partes de Trabajo",
+              subtitle: me.data?.isAdmin
+                ? "Vista de cliente: horas, firmas y PDFs"
+                : "Partes de tu empresa, firmas y PDFs",
+            },
+            ...(me.data?.canReports
+              ? [
+                  {
+                    to: "/partes",
+                    icon: ClipboardList,
+                    title: "Gestión de partes",
+                    subtitle: "Redactar, firmar y cerrar partes",
+                  },
+                ]
+              : []),
+            {
+              to: "/trabajos",
+              icon: Wrench,
+              title: "Trabajos",
+              subtitle: "Estado y tareas del servicio técnico",
+            },
+            ...(me.data?.isAdmin || me.data?.canAverias
+              ? [
+                  {
+                    to: "/averias",
+                    icon: AlertTriangle,
+                    title: "Averías / Fallos",
+                    subtitle: me.data?.isAdmin
+                      ? "Gestionar avisos de avería"
+                      : "Avisar de avería con fotos",
+                  },
+                ]
+              : []),
+          ].map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.to}
+                to={item.to}
+                className="group flex items-center gap-3.5 rounded-2xl border border-border/80 bg-card/95 backdrop-blur-xs p-4 min-h-[76px] shadow-xs transition-all duration-200 hover:border-primary/60 hover:bg-card hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
+              >
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary border border-primary/15 group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary transition-colors shadow-2xs">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <span className="block font-bold text-sm text-foreground group-hover:text-primary transition-colors truncate">
+                    {item.title}
+                  </span>
+                  <span className="block text-xs text-muted-foreground truncate mt-0.5">
+                    {item.subtitle}
+                  </span>
+                </div>
+                <ChevronRight className="h-4 w-4 text-muted-foreground/70 group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0" />
+              </Link>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Sección de máquinas con encuadre automático */}
       <div className="mt-7 sm:mt-8 flex-1">
