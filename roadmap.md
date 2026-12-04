@@ -25,3 +25,9 @@
 - [x] Admin "Avisos" tab: enable per event (parte nuevo, nuevo trabajo, cambio de estado) and choose recipients.
 - [x] Trabajos: admin creates/assigns jobs; worker sets status + note.
 - [ ] Phone notifications with app closed (blocked: Firebase project + service account key, google-services.json / APNs key).
+
+# Machine telemetry
+- [ ] Add independent per-user machine data permissions and MQTT topic mapping.
+- [ ] Add authenticated ingestion and restricted readings screen.
+- [ ] Verify granted/revoked access and receipt through the app.
+- [ ] Activate production EMQX delivery (requires publishing and adding the generated machine key in EMQX).

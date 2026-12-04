@@ -19,9 +19,11 @@ import { Route as AuthenticatedAveriasRouteImport } from './routes/_authenticate
 import { Route as AuthenticatedMaquinasRouteImport } from './routes/_authenticated/maquinas'
 import { Route as AuthenticatedMisPartesRouteImport } from './routes/_authenticated/mis-partes'
 import { Route as AuthenticatedPartesRouteImport } from './routes/_authenticated/partes'
+import { Route as AuthenticatedTelemetriaRouteImport } from './routes/_authenticated/telemetria'
 import { Route as AuthenticatedTrabajosRouteImport } from './routes/_authenticated/trabajos'
 import { Route as AuthenticatedMaquinaIdRouteImport } from './routes/_authenticated/maquina.$id'
 import { Route as AuthenticatedParteIdRouteImport } from './routes/_authenticated/parte.$id'
+import { Route as ApiPublicTelemetryRouteImport } from './routes/api/public/telemetry'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -72,6 +74,11 @@ const AuthenticatedPartesRoute = AuthenticatedPartesRouteImport.update({
   path: '/partes',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedTelemetriaRoute = AuthenticatedTelemetriaRouteImport.update({
+  id: '/telemetria',
+  path: '/telemetria',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedTrabajosRoute = AuthenticatedTrabajosRouteImport.update({
   id: '/trabajos',
   path: '/trabajos',
@@ -87,6 +94,11 @@ const AuthenticatedParteIdRoute = AuthenticatedParteIdRouteImport.update({
   path: '/parte/$id',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicTelemetryRoute = ApiPublicTelemetryRouteImport.update({
+  id: '/api/public/telemetry',
+  path: '/api/public/telemetry',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -98,9 +110,11 @@ export interface FileRoutesByFullPath {
   '/maquinas': typeof AuthenticatedMaquinasRoute
   '/mis-partes': typeof AuthenticatedMisPartesRoute
   '/partes': typeof AuthenticatedPartesRoute
+  '/telemetria': typeof AuthenticatedTelemetriaRoute
   '/trabajos': typeof AuthenticatedTrabajosRoute
   '/maquina/$id': typeof AuthenticatedMaquinaIdRoute
   '/parte/$id': typeof AuthenticatedParteIdRoute
+  '/api/public/telemetry': typeof ApiPublicTelemetryRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -112,9 +126,11 @@ export interface FileRoutesByTo {
   '/maquinas': typeof AuthenticatedMaquinasRoute
   '/mis-partes': typeof AuthenticatedMisPartesRoute
   '/partes': typeof AuthenticatedPartesRoute
+  '/telemetria': typeof AuthenticatedTelemetriaRoute
   '/trabajos': typeof AuthenticatedTrabajosRoute
   '/maquina/$id': typeof AuthenticatedMaquinaIdRoute
   '/parte/$id': typeof AuthenticatedParteIdRoute
+  '/api/public/telemetry': typeof ApiPublicTelemetryRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -128,9 +144,11 @@ export interface FileRoutesById {
   '/_authenticated/maquinas': typeof AuthenticatedMaquinasRoute
   '/_authenticated/mis-partes': typeof AuthenticatedMisPartesRoute
   '/_authenticated/partes': typeof AuthenticatedPartesRoute
+  '/_authenticated/telemetria': typeof AuthenticatedTelemetriaRoute
   '/_authenticated/trabajos': typeof AuthenticatedTrabajosRoute
   '/_authenticated/maquina/$id': typeof AuthenticatedMaquinaIdRoute
   '/_authenticated/parte/$id': typeof AuthenticatedParteIdRoute
+  '/api/public/telemetry': typeof ApiPublicTelemetryRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -144,9 +162,11 @@ export interface FileRouteTypes {
     | '/maquinas'
     | '/mis-partes'
     | '/partes'
+    | '/telemetria'
     | '/trabajos'
     | '/maquina/$id'
     | '/parte/$id'
+    | '/api/public/telemetry'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -158,9 +178,11 @@ export interface FileRouteTypes {
     | '/maquinas'
     | '/mis-partes'
     | '/partes'
+    | '/telemetria'
     | '/trabajos'
     | '/maquina/$id'
     | '/parte/$id'
+    | '/api/public/telemetry'
   id:
     | '__root__'
     | '/'
@@ -173,9 +195,11 @@ export interface FileRouteTypes {
     | '/_authenticated/maquinas'
     | '/_authenticated/mis-partes'
     | '/_authenticated/partes'
+    | '/_authenticated/telemetria'
     | '/_authenticated/trabajos'
     | '/_authenticated/maquina/$id'
     | '/_authenticated/parte/$id'
+    | '/api/public/telemetry'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -184,6 +208,7 @@ export interface RootRouteChildren {
   ContactoRoute: typeof ContactoRoute
   SetupRoute: typeof SetupRoute
   SobreNosotrosRoute: typeof SobreNosotrosRoute
+  ApiPublicTelemetryRoute: typeof ApiPublicTelemetryRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -258,6 +283,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPartesRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/telemetria': {
+      id: '/_authenticated/telemetria'
+      path: '/telemetria'
+      fullPath: '/telemetria'
+      preLoaderRoute: typeof AuthenticatedTelemetriaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/trabajos': {
       id: '/_authenticated/trabajos'
       path: '/trabajos'
@@ -279,6 +311,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedParteIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/telemetry': {
+      id: '/api/public/telemetry'
+      path: '/api/public/telemetry'
+      fullPath: '/api/public/telemetry'
+      preLoaderRoute: typeof ApiPublicTelemetryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -288,6 +327,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedMaquinasRoute: typeof AuthenticatedMaquinasRoute
   AuthenticatedMisPartesRoute: typeof AuthenticatedMisPartesRoute
   AuthenticatedPartesRoute: typeof AuthenticatedPartesRoute
+  AuthenticatedTelemetriaRoute: typeof AuthenticatedTelemetriaRoute
   AuthenticatedTrabajosRoute: typeof AuthenticatedTrabajosRoute
   AuthenticatedMaquinaIdRoute: typeof AuthenticatedMaquinaIdRoute
   AuthenticatedParteIdRoute: typeof AuthenticatedParteIdRoute
@@ -299,6 +339,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMaquinasRoute: AuthenticatedMaquinasRoute,
   AuthenticatedMisPartesRoute: AuthenticatedMisPartesRoute,
   AuthenticatedPartesRoute: AuthenticatedPartesRoute,
+  AuthenticatedTelemetriaRoute: AuthenticatedTelemetriaRoute,
   AuthenticatedTrabajosRoute: AuthenticatedTrabajosRoute,
   AuthenticatedMaquinaIdRoute: AuthenticatedMaquinaIdRoute,
   AuthenticatedParteIdRoute: AuthenticatedParteIdRoute,
@@ -313,6 +354,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContactoRoute: ContactoRoute,
   SetupRoute: SetupRoute,
   SobreNosotrosRoute: SobreNosotrosRoute,
+  ApiPublicTelemetryRoute: ApiPublicTelemetryRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

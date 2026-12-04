@@ -1,5 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { listTelemetryMachines } from "@/lib/telemetry.functions";
 import {
   Monitor,
   LogOut,
@@ -8,6 +10,7 @@ import {
   FileText,
   Wrench,
   AlertTriangle,
+  Activity,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/useRole";
@@ -35,6 +38,9 @@ export const Route = createFileRoute("/_authenticated/maquinas")({
 
 function Machines() {
   const me = useMe();
+  const listDataMachines = useServerFn(listTelemetryMachines);
+  const dataMachines = useQuery({ queryKey: ["telemetry-machines"], enabled: !!me.data,
+    queryFn: () => listDataMachines(), staleTime: 0, refetchInterval: 15000 });
   const machines = useQuery({
     queryKey: ["machines", me.data?.id],
     enabled: !!me.data,
@@ -94,6 +100,11 @@ function Machines() {
 
       {/* Accesos directos limpios y en azul uniforme */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-4 sm:mt-5">
+        {(me.data?.isAdmin || !!dataMachines.data?.length) && (
+          <Button asChild variant="outline" className="h-auto justify-start gap-3 py-4">
+            <Link to="/telemetria"><Activity className="text-primary" />Datos de máquinas<ChevronRight className="ml-auto" /></Link>
+          </Button>
+        )}
         {/* Acceso para el cliente: Mis Partes de Trabajo */}
         <Link
           to="/mis-partes"

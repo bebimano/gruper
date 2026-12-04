@@ -204,7 +204,7 @@ function Parte() {
   async function saveDraft() {
     setSaving(true);
     try {
-      const payload = r as unknown as Json;
+      const payload = r as unknown as NonNullable<Json>;
       const isAlreadyClosed = !!existing.data?.closed;
       let res;
       if (isNew) {
@@ -280,7 +280,7 @@ function Parte() {
       };
       setR(updatedReport);
 
-      const payload = updatedReport as unknown as Json;
+      const payload = updatedReport as unknown as NonNullable<Json>;
       let res;
       if (isNew) {
         // Get the next configured report number for this worker

@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate, type SearchSchemaInput } from "@tan
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, lazy, Suspense } from "react";
+const MachineTelemetryAdmin = lazy(() => import("@/components/MachineTelemetryAdmin"));
 import {
   ArrowLeft,
   Trash2,
@@ -394,6 +395,9 @@ function MachinesAdmin() {
                 })}
               </div>
             )}
+            <Suspense fallback={<p className="text-sm text-muted-foreground">Cargando datos de máquina…</p>}>
+              <MachineTelemetryAdmin machineId={m.id} clients={clientList.data ?? []} />
+            </Suspense>
           </div>
         );
       })}

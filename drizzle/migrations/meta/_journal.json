@@ -64,6 +64,13 @@
       "when": 1794257655326,
       "tag": "0008_jobs_and_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796373290672,
+      "tag": "0009_machine_telemetry_permissions",
+      "breakpoints": true
     }
   ]
 }

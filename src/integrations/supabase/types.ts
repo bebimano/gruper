@@ -25,6 +25,7 @@ export type Database = {
           poblacion: string
           tipo_maquina: string
         }
+        ComputedFields: never
         Insert: {
           client_name: string
           created_at?: string
@@ -56,6 +57,7 @@ export type Database = {
           name: string
           phone: string
         }
+        ComputedFields: never
         Insert: {
           company: string
           created_at?: string
@@ -86,6 +88,7 @@ export type Database = {
           title: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           assigned_to?: string | null
           client?: string
@@ -115,6 +118,7 @@ export type Database = {
           machine_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           machine_id: string
           user_id: string
@@ -140,6 +144,7 @@ export type Database = {
           opened_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           machine_id: string
@@ -170,6 +175,7 @@ export type Database = {
           name: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -194,6 +200,7 @@ export type Database = {
           synced_at: string
           url: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: number
           kind?: string
@@ -218,6 +225,7 @@ export type Database = {
           id: string
           stock: string
         }
+        ComputedFields: never
         Insert: {
           codigo?: string
           created_at?: string
@@ -240,6 +248,7 @@ export type Database = {
           event: string
           recipients: string[]
         }
+        ComputedFields: never
         Insert: {
           enabled?: boolean
           event: string
@@ -261,6 +270,7 @@ export type Database = {
           id: string
           username: string
         }
+        ComputedFields: never
         Insert: {
           can_request_edit?: boolean
           can_view_all_reports?: boolean
@@ -286,6 +296,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           platform?: string
           token: string
@@ -307,6 +318,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -327,6 +339,7 @@ export type Database = {
           email: string
           id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -346,6 +359,7 @@ export type Database = {
           report_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           opened_at?: string
@@ -368,12 +382,125 @@ export type Database = {
           },
         ]
       }
+      telemetry_access: {
+        Row: {
+          machine_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          machine_id: string
+          user_id: string
+        }
+        Update: {
+          machine_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telemetry_access_machine_id_fkey"
+            columns: ["machine_id"]
+            isOneToOne: false
+            referencedRelation: "telemetry_sources"
+            referencedColumns: ["machine_id"]
+          },
+          {
+            foreignKeyName: "telemetry_access_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      telemetry_ingest_keys: {
+        Row: {
+          key_hash: string
+          machine_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          key_hash: string
+          machine_id: string
+        }
+        Update: {
+          key_hash?: string
+          machine_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telemetry_ingest_keys_machine_id_fkey"
+            columns: ["machine_id"]
+            isOneToOne: true
+            referencedRelation: "telemetry_sources"
+            referencedColumns: ["machine_id"]
+          },
+        ]
+      }
+      telemetry_readings: {
+        Row: {
+          id: string
+          machine_id: string
+          received_at: string
+          values: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          machine_id: string
+          received_at?: string
+          values: NonNullable<Json>
+        }
+        Update: {
+          id?: string
+          machine_id?: string
+          received_at?: string
+          values?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telemetry_readings_machine_id_fkey"
+            columns: ["machine_id"]
+            isOneToOne: false
+            referencedRelation: "telemetry_sources"
+            referencedColumns: ["machine_id"]
+          },
+        ]
+      }
+      telemetry_sources: {
+        Row: {
+          machine_id: string
+          topic: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          machine_id: string
+          topic: string
+          updated_at?: string
+        }
+        Update: {
+          machine_id?: string
+          topic?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telemetry_sources_machine_id_fkey"
+            columns: ["machine_id"]
+            isOneToOne: true
+            referencedRelation: "machines"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           id: string
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -390,7 +517,7 @@ export type Database = {
         Row: {
           closed: boolean
           created_at: string
-          data: Json
+          data: NonNullable<Json>
           edit_requested: boolean
           edit_used: boolean
           id: string
@@ -399,10 +526,11 @@ export type Database = {
           user_id: string
           user_number: number | null
         }
+        ComputedFields: never
         Insert: {
           closed?: boolean
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           edit_requested?: boolean
           edit_used?: boolean
           id?: string
@@ -414,7 +542,7 @@ export type Database = {
         Update: {
           closed?: boolean
           created_at?: string
-          data?: Json
+          data?: NonNullable<Json>
           edit_requested?: boolean
           edit_used?: boolean
           id?: string
@@ -430,7 +558,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      admin_exists: { Args: never; Returns: boolean }
+      admin_exists: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_work_reports: { Args: { _user_id: string }; Returns: boolean }
       has_role: {
         Args: {
@@ -438,6 +566,13 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      list_telemetry_machines: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          machine_id: string
+          name: string
+        }[]
       }
       request_report_edit: { Args: { _id: string }; Returns: undefined }
       set_job_status: {
