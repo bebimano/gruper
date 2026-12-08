@@ -37,11 +37,13 @@ export function SignaturePad({ value, onChange, disabled }: { value: string; onC
 
   return (
     <div className="space-y-2">
-      <canvas
-        ref={ref} width={600} height={200}
-        className="w-full h-40 rounded-lg border border-border bg-background touch-none"
-        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up}
-      />
+      <div className="rounded-lg border border-border bg-background overflow-hidden">
+        <canvas
+          ref={ref} width={600} height={200}
+          className="w-full h-40 bg-transparent dark:invert print:invert-0 touch-none block"
+          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerLeave={up}
+        />
+      </div>
       {!disabled && <Button type="button" variant="outline" size="sm" className="print:hidden" onClick={clear}>Borrar firma</Button>}
     </div>
   );
