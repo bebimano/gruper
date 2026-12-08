@@ -65,20 +65,20 @@
 .dark {
   color-scheme: dark;
   --background: #0b1120;
-  --foreground: #f1f5f9;
+  --foreground: #ffffff;
   --card: #111a2e;
-  --card-foreground: #f1f5f9;
+  --card-foreground: #ffffff;
   --popover: #111a2e;
-  --popover-foreground: #f1f5f9;
+  --popover-foreground: #ffffff;
   --primary: #38a8ff;
   --primary-foreground: #ffffff;
   --primary-glow: rgba(56, 168, 255, 0.35);
   --secondary: #1e293b;
-  --secondary-foreground: #f1f5f9;
+  --secondary-foreground: #ffffff;
   --muted: #172136;
-  --muted-foreground: #94a3b8;
+  --muted-foreground: #cbd5e1;
   --accent: #132a46;
-  --accent-foreground: #7dd3fc;
+  --accent-foreground: #e0f2fe;
   --destructive: oklch(0.65 0.21 25);
   --destructive-foreground: #ffffff;
   --success: oklch(0.7 0.16 155);
@@ -93,20 +93,20 @@
   :root:not(.light) {
     color-scheme: dark;
     --background: #0b1120;
-    --foreground: #f1f5f9;
+    --foreground: #ffffff;
     --card: #111a2e;
-    --card-foreground: #f1f5f9;
+    --card-foreground: #ffffff;
     --popover: #111a2e;
-    --popover-foreground: #f1f5f9;
+    --popover-foreground: #ffffff;
     --primary: #38a8ff;
     --primary-foreground: #ffffff;
     --primary-glow: rgba(56, 168, 255, 0.35);
     --secondary: #1e293b;
-    --secondary-foreground: #f1f5f9;
+    --secondary-foreground: #ffffff;
     --muted: #172136;
-    --muted-foreground: #94a3b8;
+    --muted-foreground: #cbd5e1;
     --accent: #132a46;
-    --accent-foreground: #7dd3fc;
+    --accent-foreground: #e0f2fe;
     --destructive: oklch(0.65 0.21 25);
     --destructive-foreground: #ffffff;
     --success: oklch(0.7 0.16 155);
@@ -121,12 +121,15 @@
 @layer base {
   * { border-color: var(--color-border); }
   html, body {
-    background-color: var(--color-background);
-    color: var(--color-foreground);
+    background-color: var(--background);
+    color: var(--foreground);
     font-family: var(--font-sans);
     min-height: 100%;
     width: 100%;
     overflow-x: hidden;
+  }
+  input, textarea, select, button {
+    color: inherit;
   }
   body {
     -webkit-tap-highlight-color: transparent;
