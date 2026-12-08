@@ -141,3 +141,20 @@
 @utility shadow-glow { box-shadow: var(--shadow-glow); }
 @utility safe-top { padding-top: max(env(safe-area-inset-top), 0.75rem); }
 @utility safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 0.75rem); }
+
+/* En modo oscuro, convierte el texto negro del logo en blanco manteniendo el azul corporativo */
+.dark img[src*="gruper-logo"] {
+  filter: invert(1) hue-rotate(180deg) brightness(1.08);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) img[src*="gruper-logo"] {
+    filter: invert(1) hue-rotate(180deg) brightness(1.08);
+  }
+}
+
+@media print {
+  img[src*="gruper-logo"] {
+    filter: none !important;
+  }
+}
