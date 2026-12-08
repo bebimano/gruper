@@ -299,12 +299,16 @@ export function ReportRemindersAdmin() {
           </div>
         )}
 
-        <div className="pt-2 flex justify-end">
+        <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-border/60">
+          <p className="text-[11px] text-muted-foreground">
+            Las notificaciones push (FCM) se envían en alta prioridad incluso con la app cerrada del todo. Endpoint cron:{" "}
+            <code className="font-mono text-[10px] bg-muted px-1.5 py-0.5 rounded">/api/public/check-report-reminders</code>
+          </p>
           <Button
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="rounded-xl h-10 px-5 text-sm font-semibold gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer"
+            className="rounded-xl h-10 px-5 text-sm font-semibold gap-2 bg-primary text-primary-foreground hover:bg-primary/90 cursor-pointer shrink-0"
           >
             {saving ? (
               <Loader2 className="h-4 w-4 animate-spin" />

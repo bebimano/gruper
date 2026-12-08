@@ -1314,3 +1314,14 @@ export const getMyPendingUnsignedReportsServer = createServerFn({ method: "GET" 
         };
       });
   });
+
+/**
+ * Ejecuta en el servidor el envío de notificaciones push FCM de partes pendientes
+ * (avisa incluso a usuarios con la aplicación cerrada del todo).
+ */
+export const checkPendingRemindersPushServer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const { dispatchDueReportRemindersPush } = await import("./report-reminders.server");
+    return await dispatchDueReportRemindersPush();
+  });

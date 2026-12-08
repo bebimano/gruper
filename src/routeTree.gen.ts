@@ -24,6 +24,7 @@ import { Route as AuthenticatedTrabajosRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedMaquinaIdRouteImport } from './routes/_authenticated/maquina.$id'
 import { Route as AuthenticatedParteIdRouteImport } from './routes/_authenticated/parte.$id'
 import { Route as ApiPublicTelemetryRouteImport } from './routes/api/public/telemetry'
+import { Route as ApiPublicCheckReportRemindersRouteImport } from './routes/api/public/check-report-reminders'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -99,6 +100,12 @@ const ApiPublicTelemetryRoute = ApiPublicTelemetryRouteImport.update({
   path: '/api/public/telemetry',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCheckReportRemindersRoute =
+  ApiPublicCheckReportRemindersRouteImport.update({
+    id: '/api/public/check-report-reminders',
+    path: '/api/public/check-report-reminders',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -115,6 +122,7 @@ export interface FileRoutesByFullPath {
   '/maquina/$id': typeof AuthenticatedMaquinaIdRoute
   '/parte/$id': typeof AuthenticatedParteIdRoute
   '/api/public/telemetry': typeof ApiPublicTelemetryRoute
+  '/api/public/check-report-reminders': typeof ApiPublicCheckReportRemindersRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -131,6 +139,7 @@ export interface FileRoutesByTo {
   '/maquina/$id': typeof AuthenticatedMaquinaIdRoute
   '/parte/$id': typeof AuthenticatedParteIdRoute
   '/api/public/telemetry': typeof ApiPublicTelemetryRoute
+  '/api/public/check-report-reminders': typeof ApiPublicCheckReportRemindersRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -149,6 +158,7 @@ export interface FileRoutesById {
   '/_authenticated/maquina/$id': typeof AuthenticatedMaquinaIdRoute
   '/_authenticated/parte/$id': typeof AuthenticatedParteIdRoute
   '/api/public/telemetry': typeof ApiPublicTelemetryRoute
+  '/api/public/check-report-reminders': typeof ApiPublicCheckReportRemindersRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -167,6 +177,7 @@ export interface FileRouteTypes {
     | '/maquina/$id'
     | '/parte/$id'
     | '/api/public/telemetry'
+    | '/api/public/check-report-reminders'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -183,6 +194,7 @@ export interface FileRouteTypes {
     | '/maquina/$id'
     | '/parte/$id'
     | '/api/public/telemetry'
+    | '/api/public/check-report-reminders'
   id:
     | '__root__'
     | '/'
@@ -200,6 +212,7 @@ export interface FileRouteTypes {
     | '/_authenticated/maquina/$id'
     | '/_authenticated/parte/$id'
     | '/api/public/telemetry'
+    | '/api/public/check-report-reminders'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -209,6 +222,7 @@ export interface RootRouteChildren {
   SetupRoute: typeof SetupRoute
   SobreNosotrosRoute: typeof SobreNosotrosRoute
   ApiPublicTelemetryRoute: typeof ApiPublicTelemetryRoute
+  ApiPublicCheckReportRemindersRoute: typeof ApiPublicCheckReportRemindersRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -318,6 +332,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicTelemetryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/check-report-reminders': {
+      id: '/api/public/check-report-reminders'
+      path: '/api/public/check-report-reminders'
+      fullPath: '/api/public/check-report-reminders'
+      preLoaderRoute: typeof ApiPublicCheckReportRemindersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -355,6 +376,7 @@ const rootRouteChildren: RootRouteChildren = {
   SetupRoute: SetupRoute,
   SobreNosotrosRoute: SobreNosotrosRoute,
   ApiPublicTelemetryRoute: ApiPublicTelemetryRoute,
+  ApiPublicCheckReportRemindersRoute: ApiPublicCheckReportRemindersRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

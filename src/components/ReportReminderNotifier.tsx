@@ -17,6 +17,7 @@ import { useMe } from "@/lib/useRole";
 import {
   getMyPendingUnsignedReportsServer,
   getReportRemindersConfigServer,
+  checkPendingRemindersPushServer,
   type ReminderTimeUnit,
 } from "@/lib/reports.functions";
 import { formatReportNumber, useWorkerInitials } from "@/lib/worker-initials";
@@ -91,11 +92,26 @@ export function ReportReminderNotifier() {
   const { getInitials } = useWorkerInitials();
   const fetchConfig = useServerFn(getReportRemindersConfigServer);
   const fetchPending = useServerFn(getMyPendingUnsignedReportsServer);
+  const dispatchPushFn = useServerFn(checkPendingRemindersPushServer);
 
   const [activeReminder, setActiveReminder] = useState<ActiveReminder | null>(null);
 
   const userId = me.data?.id;
   const canReports = !!me.data?.canReports;
+
+  // Cualquier usuario activo dispara el comprobador push en servidor para avisar a móviles con la app cerrada
+  useEffect(() => {
+    if (!userId) return;
+    const run = () => {
+      void dispatchPushFn().catch(() => {});
+    };
+    const init = window.setTimeout(run, 4000);
+    const interval = window.setInterval(run, 30000);
+    return () => {
+      window.clearTimeout(init);
+      window.clearInterval(interval);
+    };
+  }, [userId]);
 
   const configQuery = useQuery({
     queryKey: ["report-reminders-config"],
