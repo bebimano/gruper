@@ -27,6 +27,7 @@ import {
   UserCheck,
   Settings,
   History,
+  BellRing,
 } from "lucide-react";
 import { GreetingWeatherCard } from "@/components/GreetingWeatherCard";
 import { SettingsDropdown } from "@/components/SettingsDropdown";
@@ -73,6 +74,7 @@ const DailyWorkSummaryAdmin = lazy(() => import("@/components/DailyWorkSummaryAd
 const ReportNumberAdmin = lazy(() => import("@/components/ReportNumberAdmin").then((m) => ({ default: m.ReportNumberAdmin })));
 const ClientReportsSummaryAdmin = lazy(() => import("@/components/ClientReportsSummaryAdmin").then((m) => ({ default: m.ClientReportsSummaryAdmin })));
 const WorkerReportConfigAdmin = lazy(() => import("@/components/WorkerReportConfigAdmin").then((m) => ({ default: m.WorkerReportConfigAdmin })));
+const ReportRemindersAdmin = lazy(() => import("@/components/ReportRemindersAdmin").then((m) => ({ default: m.ReportRemindersAdmin })));
 
 function EditRequests() {
   const qc = useQueryClient();
@@ -137,6 +139,7 @@ const ADMIN_TABS = [
   { value: "equipment", label: "Equipos", icon: Boxes },
   { value: "client_reports", label: "Partes por cliente", icon: Building2 },
   { value: "reports", label: "Partes", icon: FileText },
+  { value: "reminders", label: "Avisos de partes", icon: BellRing },
   { value: "averias", label: "Averías", icon: AlertTriangle },
   { value: "vehicles", label: "Vehículos", icon: Truck },
   { value: "stock", label: "Stock", icon: Package },
@@ -279,6 +282,7 @@ function Admin() {
           </div>
         </TabsContent>
         <TabsContent value="stock"><MaterialsAdmin /></TabsContent>
+        <TabsContent value="reminders"><ReportRemindersAdmin /></TabsContent>
         <TabsContent value="notify"><NotificationSettingsAdmin /></TabsContent>
       </Tabs>
       </Suspense>

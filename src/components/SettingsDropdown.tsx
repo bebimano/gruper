@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Mail,
   Bell,
+  BellRing,
   ArrowRight,
   Sparkles,
 } from "lucide-react";
@@ -97,6 +98,13 @@ export const SETTINGS_SUBMENUS: SettingsSubmenuItem[] = [
     label: "Partes",
     description: "Todos los partes de trabajo SAT",
     icon: FileText,
+    category: "partes",
+  },
+  {
+    value: "reminders",
+    label: "Avisos de partes",
+    description: "Tiempos de alerta sin firmar o cerrar",
+    icon: BellRing,
     category: "partes",
   },
   {

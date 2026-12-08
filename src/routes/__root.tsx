@@ -20,6 +20,7 @@ import { AveriasNotifier } from "@/components/AveriasNotifier";
 import { PushRegistrar } from "@/components/PushRegistrar";
 import { IosInstallPrompt } from "@/components/IosInstallPrompt";
 import { AppUpdateNotifier } from "@/components/AppUpdateNotifier";
+import { ReportReminderNotifier } from "@/components/ReportReminderNotifier";
 
 function NotFoundComponent() {
   return (
@@ -173,6 +174,7 @@ function RootComponent() {
       <PushRegistrar />
       <IosInstallPrompt />
       <AppUpdateNotifier currentCssUrl={appCss} />
+      <ReportReminderNotifier />
     </QueryClientProvider>
   );
 }
