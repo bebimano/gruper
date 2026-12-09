@@ -250,11 +250,14 @@ export async function generatePdfDoc(
   doc.text("SERVICIO TÉCNICO Y EQUIPO", c2CardX + 3, y + 3.6);
 
   const c2X = c2CardX + 3;
-  // Técnico destacado
+  // Técnico destacado (soporta 1 o 2 trabajadores)
+  const techDisplay = r.tecnico2?.trim()
+    ? `${r.tecnico || creatorName || "—"} / ${r.tecnico2.trim()}`
+    : (r.tecnico || creatorName || "—");
   doc.setFont("helvetica", "bold").setFontSize(7).setTextColor(MUTED_RGB[0], MUTED_RGB[1], MUTED_RGB[2]);
-  doc.text("Técnico:", c2X, y + 10);
+  doc.text(r.tecnico2?.trim() ? "Técnicos:" : "Técnico:", c2X, y + 10);
   doc.setFont("helvetica", "bold").setFontSize(8.5).setTextColor(DARK_RGB[0], DARK_RGB[1], DARK_RGB[2]);
-  doc.text(r.tecnico || creatorName || "—", c2X + 13, y + 10);
+  doc.text(doc.splitTextToSize(techDisplay, halfCardW - 22)[0] || techDisplay, c2X + 14.5, y + 10);
 
   const validMaquinas = (
     r.maquinas && r.maquinas.length > 0
@@ -576,6 +579,146 @@ export async function generatePdfDoc(
     y += statCardH + 5;
   }
 
+  // 4B. HORAS DEL 2º TRABAJADOR (sin kilómetros) si existe
+  const dias2 = r.dias2 ?? [];
+  const hasTech2 = Boolean(r.tecnico2?.trim()) || dias2.some((d) => d.idaDe || d.idaA || d.vueltaDe || d.vueltaA || d.mananaDe || d.tardeDe);
+  if (hasTech2 && dias2.length > 0) {
+    const tech2Name = r.tecnico2?.trim() || "2º Trabajador";
+    const totals2 = calculateReportTotals({ ...r, dias: dias2 });
+    const numDias2 = dias2.length;
+
+    title(
+      isTaller
+        ? `Horas de trabajo — ${tech2Name}`
+        : `Control de tiempos — ${tech2Name} (sin desplazamiento en km)`
+    );
+
+    need(12);
+    doc.setFillColor(SLATE_HEADER[0], SLATE_HEADER[1], SLATE_HEADER[2]);
+    doc.rect(M, y, contentW, tableHeaderH, "F");
+
+    if (isTaller) {
+      const t2X = {
+        dia: M + 3,
+        inicio: M + 48 + 22,
+        fin: M + 92 + 22,
+        manoObra: M + 136 + 23,
+      };
+      doc.setDrawColor(51, 65, 85);
+      doc.setLineWidth(0.15);
+      [M + 48, M + 92, M + 136].forEach((sepX) => doc.line(sepX, y, sepX, y + tableHeaderH));
+      doc.setFont("helvetica", "bold").setFontSize(7).setTextColor(255, 255, 255);
+      doc.text("DÍA / FECHA", t2X.dia, y + 4.1);
+      doc.text("INICIO TRABAJO", t2X.inicio, y + 4.1, { align: "center" });
+      doc.text("FIN TRABAJO", t2X.fin, y + 4.1, { align: "center" });
+      doc.setTextColor(56, 189, 248);
+      doc.text("MANO OBRA", t2X.manoObra, y + 4.1, { align: "center" });
+      y += tableHeaderH;
+
+      dias2.forEach((d: Dia, idx: number) => {
+        need(7);
+        if (idx % 2 === 1) {
+          doc.setFillColor(CARD_STRIP[0], CARD_STRIP[1], CARD_STRIP[2]);
+          doc.rect(M, y, contentW, 6.5, "F");
+        }
+        doc.setDrawColor(BORDER_RGB[0], BORDER_RGB[1], BORDER_RGB[2]);
+        doc.setLineWidth(0.15);
+        [M + 48, M + 92, M + 136].forEach((sepX) => doc.line(sepX, y, sepX, y + 6.5));
+        doc.setLineWidth(0.2);
+        doc.rect(M, y, contentW, 6.5, "S");
+
+        const inicioStr = d.idaA || d.mananaDe || d.tardeDe || "—";
+        const finStr = d.vueltaDe || d.tardeA || d.mananaA || "—";
+        const dayWorkMin = (d.idaA && d.vueltaDe)
+          ? durationMinutes(d.idaA, d.vueltaDe)
+          : (durationMinutes(d.mananaDe, d.mananaA) + durationMinutes(d.tardeDe, d.tardeA));
+        const dateFormatted = d.fecha ? new Date(d.fecha).toLocaleDateString("es-ES") : "—";
+        const dayLabel = numDias2 > 1 ? `Día ${idx + 1} (${dateFormatted})` : dateFormatted;
+
+        doc.setFont("helvetica", "normal").setFontSize(7.5).setTextColor(TEXT_RGB[0], TEXT_RGB[1], TEXT_RGB[2]);
+        doc.text(dayLabel, t2X.dia, y + 4.5);
+        doc.text(inicioStr, t2X.inicio, y + 4.5, { align: "center" });
+        doc.text(finStr, t2X.fin, y + 4.5, { align: "center" });
+        doc.setFont("helvetica", "bold").setTextColor(PRIMARY_DARK[0], PRIMARY_DARK[1], PRIMARY_DARK[2]);
+        doc.text(formatMinutes(dayWorkMin), t2X.manoObra, y + 4.5, { align: "center" });
+        y += 6.5;
+      });
+    } else {
+      // 5 columnas sin km (Suma = 182 mm: 40 + 34 + 42 + 34 + 32)
+      const c2Col = {
+        dia: M + 3,
+        ida: M + 40 + 17,
+        trabajo: M + 74 + 21,
+        vuelta: M + 116 + 17,
+        manoObra: M + 150 + 16,
+      };
+      doc.setDrawColor(51, 65, 85);
+      doc.setLineWidth(0.15);
+      [M + 40, M + 74, M + 116, M + 150].forEach((sepX) => doc.line(sepX, y, sepX, y + tableHeaderH));
+      doc.setFont("helvetica", "bold").setFontSize(7).setTextColor(255, 255, 255);
+      doc.text("DÍA / FECHA", c2Col.dia, y + 4.1);
+      doc.text("SALIDA (IDA)", c2Col.ida, y + 4.1, { align: "center" });
+      doc.text("TRABAJO", c2Col.trabajo, y + 4.1, { align: "center" });
+      doc.text("VUELTA", c2Col.vuelta, y + 4.1, { align: "center" });
+      doc.setTextColor(56, 189, 248);
+      doc.text("MANO OBRA", c2Col.manoObra, y + 4.1, { align: "center" });
+      y += tableHeaderH;
+
+      const rg2 = (a?: string, b?: string) => (a || b ? `${a || "—"}-${b || "—"}` : "—");
+      dias2.forEach((d: Dia, idx: number) => {
+        need(7);
+        if (idx % 2 === 1) {
+          doc.setFillColor(CARD_STRIP[0], CARD_STRIP[1], CARD_STRIP[2]);
+          doc.rect(M, y, contentW, 6.5, "F");
+        }
+        doc.setDrawColor(BORDER_RGB[0], BORDER_RGB[1], BORDER_RGB[2]);
+        doc.setLineWidth(0.15);
+        [M + 40, M + 74, M + 116, M + 150].forEach((sepX) => doc.line(sepX, y, sepX, y + 6.5));
+        doc.setLineWidth(0.2);
+        doc.rect(M, y, contentW, 6.5, "S");
+
+        let trabajoStr = "—";
+        if (d.idaA && d.vueltaDe) {
+          trabajoStr = `${d.idaA}-${d.vueltaDe}`;
+        } else {
+          const parts: string[] = [];
+          if (d.mananaDe || d.mananaA) parts.push(`${d.mananaDe || "—"}-${d.mananaA || "—"}`);
+          if (d.tardeDe || d.tardeA) parts.push(`${d.tardeDe || "—"}-${d.tardeA || "—"}`);
+          if (parts.length > 0) trabajoStr = parts.join(" / ");
+        }
+        const dayWorkMin = (d.idaA && d.vueltaDe)
+          ? durationMinutes(d.idaA, d.vueltaDe)
+          : (durationMinutes(d.mananaDe, d.mananaA) + durationMinutes(d.tardeDe, d.tardeA));
+        const dateFormatted = d.fecha ? new Date(d.fecha).toLocaleDateString("es-ES") : "—";
+        const dayLabel = numDias2 > 1 ? `Día ${idx + 1} (${dateFormatted})` : dateFormatted;
+
+        doc.setFont("helvetica", "normal").setFontSize(7.5).setTextColor(TEXT_RGB[0], TEXT_RGB[1], TEXT_RGB[2]);
+        doc.text(dayLabel, c2Col.dia, y + 4.5);
+        doc.text(rg2(d.idaDe, d.idaA), c2Col.ida, y + 4.5, { align: "center" });
+        doc.text(trabajoStr, c2Col.trabajo, y + 4.5, { align: "center" });
+        doc.text(rg2(d.vueltaDe, d.vueltaA), c2Col.vuelta, y + 4.5, { align: "center" });
+        doc.setFont("helvetica", "bold").setTextColor(PRIMARY_DARK[0], PRIMARY_DARK[1], PRIMARY_DARK[2]);
+        doc.text(formatMinutes(dayWorkMin), c2Col.manoObra, y + 4.5, { align: "center" });
+        y += 6.5;
+      });
+    }
+
+    // Resumen compacto 2º trabajador
+    need(14);
+    y += 2.5;
+    doc.setFillColor(ACCENT_BG[0], ACCENT_BG[1], ACCENT_BG[2]);
+    doc.roundedRect(M, y, contentW, 8, 1.5, 1.5, "F");
+    doc.setDrawColor(PRIMARY_RGB[0], PRIMARY_RGB[1], PRIMARY_RGB[2]);
+    doc.setLineWidth(0.2);
+    doc.roundedRect(M, y, contentW, 8, 1.5, 1.5, "S");
+    doc.setFont("helvetica", "bold").setFontSize(7).setTextColor(PRIMARY_DARK[0], PRIMARY_DARK[1], PRIMARY_DARK[2]);
+    const summary2Text = isTaller
+      ? `${tech2Name} · MANO DE OBRA TOTAL: ${totals2.formattedWorkHours || "0 h"}`
+      : `${tech2Name} · MANO DE OBRA: ${totals2.formattedWorkHours || "0 h"}   ·   TIEMPO DE VIAJE: ${totals2.formattedTravelHours || "0 min"}`;
+    doc.text(summary2Text, M + contentW / 2, y + 5.2, { align: "center" });
+    y += 12;
+  }
+
   // 5. TRABAJO REALIZADO (Lista estructurada y moderna)
   const validTrabajos = (r.trabajos || []).filter((x) => x.descripcion?.trim());
   if (validTrabajos.length > 0) {
@@ -823,7 +966,7 @@ export async function generatePdfDoc(
   }
 
   doc.setFont("helvetica", "normal").setFontSize(7).setTextColor(DARK_RGB[0], DARK_RGB[1], DARK_RGB[2]);
-  doc.text(`Técnico Responsable: ${r.tecnico || creatorName || "SAT Gruper"}`, box2X + sigBoxW / 2, y + 21, { align: "center" });
+  doc.text(`Técnico Responsable: ${techDisplay || "SAT Gruper"}`, box2X + sigBoxW / 2, y + 21, { align: "center" });
   doc.text(
     isTaller
       ? "Taller SAT Gruper   ·   Conforme y verificado"

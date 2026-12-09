@@ -27,11 +27,11 @@ export type DietasGastos = {
 
 export type WorkReport = {
   tipo?: "trabajo" | "taller";
-  cliente: string; direccion: string; de: string; tecnico: string; vehiculo: string;
+  cliente: string; direccion: string; de: string; tecnico: string; tecnico2?: string; vehiculo: string;
   codigoMaquina: string; numSerie: string; maquinas?: MaquinaItem[];
   reparacion: string; suministro: string;
   materiales: string; instalacion: string;
-  dias: Dia[]; trabajos: Linea[]; materialesLista: Linea[];
+  dias: Dia[]; dias2?: Dia[]; trabajos: Linea[]; materialesLista: Linea[];
   dietas?: DietasGastos;
   solicitadoPor: string; observaciones: string;
   firmaNombre: string; firma: string;
@@ -55,10 +55,10 @@ export const emptyDietas = (): DietasGastos => ({
 export function emptyReport(tecnico = "", tipo: "trabajo" | "taller" = "trabajo"): WorkReport {
   return {
     tipo,
-    cliente: "", direccion: "", de: "", tecnico, vehiculo: "", codigoMaquina: "", numSerie: "",
+    cliente: "", direccion: "", de: "", tecnico, tecnico2: "", vehiculo: "", codigoMaquina: "", numSerie: "",
     maquinas: [emptyMaquina()],
     reparacion: "", suministro: "", materiales: "", instalacion: "",
-    dias: [emptyDia()], trabajos: [emptyLinea()], materialesLista: [emptyLinea()],
+    dias: [emptyDia()], dias2: [], trabajos: [emptyLinea()], materialesLista: [emptyLinea()],
     dietas: emptyDietas(),
     solicitadoPor: "", observaciones: "", firmaNombre: "", firma: "",
     fotos: [],
@@ -83,8 +83,10 @@ export function normalizeReport(d: unknown): WorkReport {
     ...o,
     tipo: o.tipo === "taller" ? "taller" : "trabajo",
     direccion: o.direccion ?? "",
+    tecnico2: o.tecnico2 ?? "",
     maquinas,
     dias: o.dias?.length ? o.dias : base.dias,
+    dias2: Array.isArray(o.dias2) ? o.dias2 : [],
     trabajos: o.trabajos?.length ? o.trabajos : base.trabajos,
     materialesLista: o.materialesLista?.length ? o.materialesLista : base.materialesLista,
     dietas: o.dietas ? { ...emptyDietas(), ...o.dietas } : emptyDietas(),

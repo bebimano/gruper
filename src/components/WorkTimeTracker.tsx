@@ -34,6 +34,8 @@ interface WorkTimeTrackerProps {
   onChange: (dias: Dia[]) => void;
   disabled?: boolean;
   tipo?: "trabajo" | "taller";
+  hideKm?: boolean;
+  titleLabel?: string;
 }
 
 type ModalType = "salida_ida" | "llegada_cliente" | "salida_cliente" | "llegada_vuelta" | null;
@@ -72,7 +74,14 @@ function formatDateShort(dateStr?: string): string {
   return d.toLocaleDateString("es-ES", { day: "2-digit", month: "2-digit" });
 }
 
-export function WorkTimeTracker({ dias = [], onChange, disabled = false, tipo = "trabajo" }: WorkTimeTrackerProps) {
+export function WorkTimeTracker({
+  dias = [],
+  onChange,
+  disabled = false,
+  tipo = "trabajo",
+  hideKm = false,
+  titleLabel,
+}: WorkTimeTrackerProps) {
   const isTaller = tipo === "taller";
   // Ensure at least 1 day exists
   const ensuredDias: Dia[] = dias.length > 0 ? dias : [emptyDay()];
@@ -156,9 +165,9 @@ export function WorkTimeTracker({ dias = [], onChange, disabled = false, tipo = 
 
     if (modalType === "salida_ida") {
       day.idaDe = tempTime;
-      day.kmIda = tempKm.trim();
+      if (!hideKm) day.kmIda = tempKm.trim();
       updateCurrentDay(day);
-      toast.success(`🚗 Salida a cliente registrada a las ${tempTime}${tempKm ? ` (${tempKm} km)` : ""}`);
+      toast.success(`🚗 Salida a cliente registrada a las ${tempTime}${!hideKm && tempKm ? ` (${tempKm} km)` : ""}`);
     } else if (modalType === "llegada_cliente") {
       day.idaA = tempTime;
       day = syncDayWorkIntervals(day);
@@ -166,16 +175,16 @@ export function WorkTimeTracker({ dias = [], onChange, disabled = false, tipo = 
       toast.success(`📍 Llegada a cliente registrada a las ${tempTime}. ¡Mano de obra iniciada!`);
     } else if (modalType === "salida_cliente") {
       day.vueltaDe = tempTime;
-      day.kmVuelta = tempKm.trim();
+      if (!hideKm) day.kmVuelta = tempKm.trim();
       day = syncDayWorkIntervals(day);
       updateCurrentDay(day);
-      toast.success(`🚪 Salida de cliente registrada a las ${tempTime}${tempKm ? ` (${tempKm} km)` : ""}`);
+      toast.success(`🚪 Salida de cliente registrada a las ${tempTime}${!hideKm && tempKm ? ` (${tempKm} km)` : ""}`);
     } else if (modalType === "llegada_vuelta") {
       day.vueltaA = tempTime;
       updateCurrentDay(day);
       const dayTotals = calculateDayTotals(day);
       toast.success(
-        `🏁 Llegada de vuelta registrada (${tempTime}). Día ${validIndex + 1}: ${dayTotals.formattedWorkHours} y ${dayTotals.totalKm} km.`
+        `🏁 Llegada de vuelta registrada (${tempTime}). Día ${validIndex + 1}: ${dayTotals.formattedWorkHours}${!hideKm ? ` y ${dayTotals.totalKm} km` : ""}.`
       );
     }
 
@@ -196,8 +205,8 @@ export function WorkTimeTracker({ dias = [], onChange, disabled = false, tipo = 
             <Clock className="h-5 w-5" />
           </div>
           <div>
-            <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-              <span>Control de Tiempos y Jornadas</span>
+            <h3 className="text-base font-bold text-foreground flex items-center gap-2 flex-wrap">
+              <span>{titleLabel || "Control de Tiempos y Jornadas"}</span>
               <Badge variant="outline" className="text-[11px] font-bold bg-primary/5 text-primary border-primary/30">
                 {ensuredDias.length} {ensuredDias.length === 1 ? "día" : "días"} de trabajo
               </Badge>
@@ -302,7 +311,7 @@ export function WorkTimeTracker({ dias = [], onChange, disabled = false, tipo = 
               </h4>
               <p className="text-[11px] text-muted-foreground">
                 Mano de obra: <strong className="text-foreground">{currentDayTotals.formattedWorkHours}</strong>
-                {!isTaller && (
+                {!isTaller && !hideKm && (
                   <>
                     {" "}· Desplazamiento: <strong className="text-foreground">{currentDayTotals.totalKm} Km</strong>
                   </>
@@ -452,7 +461,7 @@ export function WorkTimeTracker({ dias = [], onChange, disabled = false, tipo = 
                 <p className="text-xs font-bold text-foreground truncate">1. Salida a cliente</p>
                 <p className="text-[11px] text-muted-foreground truncate mt-0.5">
                   {hasSalidaIda
-                    ? `${currentDay.idaDe}${currentDay.kmIda ? ` · ${currentDay.kmIda} km` : ""}`
+                    ? `${currentDay.idaDe}${!hideKm && currentDay.kmIda ? ` · ${currentDay.kmIda} km` : ""}`
                     : "Pulsar al salir"}
                 </p>
               </div>
@@ -506,7 +515,7 @@ export function WorkTimeTracker({ dias = [], onChange, disabled = false, tipo = 
                 <p className="text-xs font-bold text-foreground truncate">3. Salida de cliente</p>
                 <p className="text-[11px] text-muted-foreground truncate mt-0.5">
                   {hasSalidaCliente
-                    ? `${currentDay.vueltaDe}${currentDay.kmVuelta ? ` · ${currentDay.kmVuelta} km` : ""}`
+                    ? `${currentDay.vueltaDe}${!hideKm && currentDay.kmVuelta ? ` · ${currentDay.kmVuelta} km` : ""}`
                     : "Fin trabajo / vuelta"}
                 </p>
               </div>
@@ -604,7 +613,7 @@ export function WorkTimeTracker({ dias = [], onChange, disabled = false, tipo = 
       </div>
 
       {/* RESUMEN GLOBAL COMBINADO DE TODOS LOS DÍAS */}
-      <div className={`grid gap-2.5 rounded-xl bg-muted/40 p-3.5 border border-border/80 ${isTaller ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-4"}`}>
+      <div className={`grid gap-2.5 rounded-xl bg-muted/40 p-3.5 border border-border/80 ${isTaller ? "grid-cols-2" : hideKm ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-4"}`}>
         <div>
           <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
             <Clock className="h-3 w-3 text-primary" /> Mano de obra total
@@ -619,17 +628,19 @@ export function WorkTimeTracker({ dias = [], onChange, disabled = false, tipo = 
 
         {!isTaller && (
           <>
-            <div>
-              <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-                <Gauge className="h-3 w-3 text-primary" /> Kilómetros totales
-              </span>
-              <span className="text-base sm:text-lg font-bold text-foreground">
-                {totals.totalKm} Km
-              </span>
-              <span className="block text-[10px] text-muted-foreground">
-                Suma de todos los viajes
-              </span>
-            </div>
+            {!hideKm && (
+              <div>
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                  <Gauge className="h-3 w-3 text-primary" /> Kilómetros totales
+                </span>
+                <span className="text-base sm:text-lg font-bold text-foreground">
+                  {totals.totalKm} Km
+                </span>
+                <span className="block text-[10px] text-muted-foreground">
+                  Suma de todos los viajes
+                </span>
+              </div>
+            )}
 
             <div>
               <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
@@ -692,8 +703,8 @@ export function WorkTimeTracker({ dias = [], onChange, disabled = false, tipo = 
               />
             </div>
 
-            {/* SOLO se pide Kilómetros en Salida a cliente */}
-            {modalType === "salida_ida" && (
+            {/* SOLO se pide Kilómetros en Salida a cliente (cuando no está oculto) */}
+            {modalType === "salida_ida" && !hideKm && (
               <div>
                 <label className="block text-xs font-medium text-muted-foreground mb-1">
                   Kilómetros (Ida):
@@ -720,17 +731,21 @@ export function WorkTimeTracker({ dias = [], onChange, disabled = false, tipo = 
                 <p className="text-xs text-muted-foreground bg-muted/60 p-2.5 rounded-lg mb-2">
                   Al salir del cliente, se cierra la mano de obra y se inicia el tiempo de viaje de vuelta.
                 </p>
-                <label className="block text-xs font-medium text-muted-foreground mb-1">
-                  Kilómetros (Vuelta):
-                </label>
-                <Input
-                  type="text"
-                  placeholder="Ej. 45"
-                  value={tempKm}
-                  onChange={(e) => setTempKm(e.target.value)}
-                  className="text-base h-11"
-                  autoFocus
-                />
+                {!hideKm && (
+                  <>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1">
+                      Kilómetros (Vuelta):
+                    </label>
+                    <Input
+                      type="text"
+                      placeholder="Ej. 45"
+                      value={tempKm}
+                      onChange={(e) => setTempKm(e.target.value)}
+                      className="text-base h-11"
+                      autoFocus
+                    />
+                  </>
+                )}
               </div>
             )}
 

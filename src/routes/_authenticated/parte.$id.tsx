@@ -87,6 +87,7 @@ function Parte() {
   const [sending, setSending] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [closingConfirmOpen, setClosingConfirmOpen] = useState(false);
+  const [showSecondWorker, setShowSecondWorker] = useState(false);
   const [autoSaveStatus, setAutoSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const lastSavedJsonRef = useRef<string | null>(null);
   const autoSavingRef = useRef(false);
@@ -136,7 +137,7 @@ function Parte() {
     },
   });
 
-  const { getInitials } = useWorkerInitials();
+  const { getInitials, workerList } = useWorkerInitials();
   const creatorName = isNew
     ? (me.data?.username ?? "")
     : (creator.data || (existing.data?.user_id === me.data?.id ? me.data?.username ?? "" : "Usuario"));
@@ -716,7 +717,77 @@ function Parte() {
             </label>
             <Field label="Dirección" {...f("direccion")} />
             <Field label="Población (De)" required {...f("de")} />
-            <Field label="Técnico" required {...f("tecnico")} />
+            <div className="space-y-1.5">
+              <Field label="Técnico" required {...f("tecnico")} />
+              {!locked && !(showSecondWorker || Boolean(r.tecnico2?.trim()) || (r.dias2?.length ?? 0) > 0) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSecondWorker(true);
+                    if (!r.dias2?.length) set("dias2", [emptyDia()]);
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline cursor-pointer print:hidden"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Añadir 2º trabajador
+                </button>
+              )}
+            </div>
+
+            {(showSecondWorker || Boolean(r.tecnico2?.trim()) || (r.dias2?.length ?? 0) > 0) && (
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-medium text-muted-foreground">2º Trabajador (sin km)</span>
+                  {!locked && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowSecondWorker(false);
+                        setR((prev) => (prev ? { ...prev, tecnico2: "", dias2: [] } : null));
+                      }}
+                      className="text-[11px] text-destructive hover:underline cursor-pointer print:hidden"
+                    >
+                      Quitar 2º trabajador
+                    </button>
+                  )}
+                </div>
+                <Input
+                  placeholder="Nombre del 2º trabajador..."
+                  list="report-workers"
+                  value={r.tecnico2 ?? ""}
+                  onChange={(e) => set("tecnico2", e.target.value)}
+                  disabled={locked}
+                />
+                <datalist id="report-workers">
+                  {workerList.map((w) => (
+                    <option key={w.id} value={w.username.toUpperCase()} />
+                  ))}
+                </datalist>
+                {workerList.length > 0 && !locked && (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5 print:hidden">
+                    {workerList
+                      .filter((w) => w.username.trim().toLowerCase() !== r.tecnico.trim().toLowerCase())
+                      .map((w) => {
+                        const upperName = w.username.toUpperCase();
+                        const isSel = (r.tecnico2 ?? "").trim().toUpperCase() === upperName;
+                        return (
+                          <button
+                            key={w.id}
+                            type="button"
+                            onClick={() => set("tecnico2", upperName)}
+                            className={`px-2 py-0.5 rounded-lg text-xs border transition-colors cursor-pointer ${
+                              isSel
+                                ? "bg-primary text-primary-foreground border-primary font-semibold"
+                                : "bg-muted/60 text-foreground border-border hover:border-primary/50"
+                            }`}
+                          >
+                            {upperName}
+                          </button>
+                        );
+                      })}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Vehículo con selector de coches y matrículas (oculto en partes de taller) */}
             {r.tipo !== "taller" && (
@@ -934,12 +1005,28 @@ function Parte() {
         </Section>
 
         <Section title="Horas de trabajo">
-          <WorkTimeTracker
-            dias={r.dias}
-            onChange={(dias) => set("dias", dias)}
-            disabled={locked}
-            {...(r.tipo ? { tipo: r.tipo } : {})}
-          />
+          <div className="space-y-4">
+            <WorkTimeTracker
+              dias={r.dias}
+              onChange={(dias) => set("dias", dias)}
+              disabled={locked}
+              {...(r.tipo ? { tipo: r.tipo } : {})}
+              {...(showSecondWorker || Boolean(r.tecnico2?.trim()) || (r.dias2?.length ?? 0) > 0
+                ? { titleLabel: `Horas de ${r.tecnico || "1º Trabajador"}` }
+                : {})}
+            />
+
+            {(showSecondWorker || Boolean(r.tecnico2?.trim()) || (r.dias2?.length ?? 0) > 0) && (
+              <WorkTimeTracker
+                dias={r.dias2 && r.dias2.length > 0 ? r.dias2 : [emptyDia()]}
+                onChange={(dias2) => set("dias2", dias2)}
+                disabled={locked}
+                {...(r.tipo ? { tipo: r.tipo } : {})}
+                hideKm={true}
+                titleLabel={`Horas de ${r.tecnico2?.trim() || "2º Trabajador"} (sin km)`}
+              />
+            )}
+          </div>
         </Section>
 
         <Section title="Trabajo realizado">{lines("trabajos", "Código (ej. MONTAJES)")}</Section>
