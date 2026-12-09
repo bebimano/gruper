@@ -28,6 +28,7 @@ import {
   Settings,
   History,
   BellRing,
+  Wand2,
 } from "lucide-react";
 import { GreetingWeatherCard } from "@/components/GreetingWeatherCard";
 import { SettingsDropdown } from "@/components/SettingsDropdown";
@@ -75,6 +76,7 @@ const ReportNumberAdmin = lazy(() => import("@/components/ReportNumberAdmin").th
 const ClientReportsSummaryAdmin = lazy(() => import("@/components/ClientReportsSummaryAdmin").then((m) => ({ default: m.ClientReportsSummaryAdmin })));
 const WorkerReportConfigAdmin = lazy(() => import("@/components/WorkerReportConfigAdmin").then((m) => ({ default: m.WorkerReportConfigAdmin })));
 const ReportRemindersAdmin = lazy(() => import("@/components/ReportRemindersAdmin").then((m) => ({ default: m.ReportRemindersAdmin })));
+const SmartKeywordsAdmin = lazy(() => import("@/components/SmartKeywordsAdmin").then((m) => ({ default: m.SmartKeywordsAdmin })));
 
 function EditRequests() {
   const qc = useQueryClient();
@@ -140,6 +142,7 @@ const ADMIN_TABS = [
   { value: "client_reports", label: "Partes por cliente", icon: Building2 },
   { value: "reports", label: "Partes", icon: FileText },
   { value: "reminders", label: "Avisos de partes", icon: BellRing },
+  { value: "keyword_detection", label: "Detección automática de palabras", icon: Wand2 },
   { value: "averias", label: "Averías", icon: AlertTriangle },
   { value: "vehicles", label: "Vehículos", icon: Truck },
   { value: "stock", label: "Stock", icon: Package },
@@ -283,6 +286,7 @@ function Admin() {
         </TabsContent>
         <TabsContent value="stock"><MaterialsAdmin /></TabsContent>
         <TabsContent value="reminders"><ReportRemindersAdmin /></TabsContent>
+        <TabsContent value="keyword_detection"><SmartKeywordsAdmin /></TabsContent>
         <TabsContent value="notify"><NotificationSettingsAdmin /></TabsContent>
       </Tabs>
       </Suspense>

@@ -1325,3 +1325,92 @@ export const checkPendingRemindersPushServer = createServerFn({ method: "POST" }
     const { dispatchDueReportRemindersPush } = await import("./report-reminders.server");
     return await dispatchDueReportRemindersPush();
   });
+
+const SMART_KEYWORDS_CONFIG_KEY = "__SMART_KEYWORDS_CONFIG__";
+
+/**
+ * Lee la configuración de detección inteligente de palabras clave.
+ */
+export const getSmartKeywordsConfigServer = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { parseSmartKeywordsConfig } = await import("./smart-keywords");
+    const { data: row } = await supabaseAdmin
+      .from("client_equipment")
+      .select("num_serie")
+      .eq("client_name", SMART_KEYWORDS_CONFIG_KEY)
+      .limit(1)
+      .maybeSingle();
+
+    return parseSmartKeywordsConfig((row as any)?.num_serie);
+  });
+
+/**
+ * Admin: Guarda la configuración de palabras clave y los usuarios activos.
+ */
+export const saveSmartKeywordsConfigServer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        rules: z.array(
+          z.object({
+            id: z.string().min(1),
+            enabled: z.boolean(),
+            keywords: z.array(z.string()),
+            title: z.string(),
+            fields: z.array(
+              z.enum(["serial_new", "serial_old", "work_hours", "ownership", "notes"])
+            ),
+          })
+        ),
+        applyToAll: z.boolean(),
+        enabledUserIds: z.array(z.string().uuid()),
+      })
+      .parse(d)
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: adminRole } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (!adminRole) throw new Error("No autorizado");
+
+    const payload = JSON.stringify(data);
+    const { data: existingRows, error: fetchErr } = await supabaseAdmin
+      .from("client_equipment")
+      .select("id")
+      .eq("client_name", SMART_KEYWORDS_CONFIG_KEY);
+    if (fetchErr) throw fetchErr;
+
+    if (existingRows && existingRows.length > 0) {
+      const [first, ...rest] = existingRows;
+      const { error } = await supabaseAdmin
+        .from("client_equipment")
+        .update({ num_serie: payload } as any)
+        .eq("id", first.id);
+      if (error) throw error;
+      if (rest.length > 0) {
+        await supabaseAdmin
+          .from("client_equipment")
+          .delete()
+          .in("id", rest.map((r) => r.id));
+      }
+    } else {
+      const { error } = await supabaseAdmin
+        .from("client_equipment")
+        .insert({
+          client_name: SMART_KEYWORDS_CONFIG_KEY,
+          tipo_maquina: "smart_keywords",
+          num_serie: payload,
+        } as any);
+      if (error) throw error;
+    }
+
+    return { ok: true };
+  });

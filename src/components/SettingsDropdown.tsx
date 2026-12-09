@@ -16,6 +16,7 @@ import {
   Mail,
   Bell,
   BellRing,
+  Wand2,
   ArrowRight,
   Sparkles,
 } from "lucide-react";
@@ -105,6 +106,13 @@ export const SETTINGS_SUBMENUS: SettingsSubmenuItem[] = [
     label: "Avisos de partes",
     description: "Tiempos de alerta sin firmar o cerrar",
     icon: BellRing,
+    category: "partes",
+  },
+  {
+    value: "keyword_detection",
+    label: "Detección de palabras",
+    description: "Tarjetas inteligentes al escribir trabajos",
+    icon: Wand2,
     category: "partes",
   },
   {

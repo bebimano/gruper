@@ -21,7 +21,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { buildReportPdf, downloadReportPdf, getReportFilename } from "@/lib/report-pdf";
 import { sendReportEmail } from "@/lib/report-email.functions";
 import { notifyEvent } from "@/lib/notify.functions";
-import { logReportOpen, getNextReportNumberServer } from "@/lib/reports.functions";
+import { logReportOpen, getNextReportNumberServer, getSmartKeywordsConfigServer } from "@/lib/reports.functions";
+import { DEFAULT_SMART_KEYWORDS_CONFIG } from "@/lib/smart-keywords";
+import { SmartTrabajoLine } from "@/components/SmartTrabajoLine";
 import { useWorkerInitials, formatReportNumber } from "@/lib/worker-initials";
 import { ReportPhotos } from "@/components/ReportPhotos";
 import { WorkTimeTracker } from "@/components/WorkTimeTracker";
@@ -92,6 +94,18 @@ function Parte() {
   const notifyFn = useServerFn(notifyEvent);
   const logOpenFn = useServerFn(logReportOpen);
   const getNextNumFn = useServerFn(getNextReportNumberServer);
+  const fetchSmartKeywordsFn = useServerFn(getSmartKeywordsConfigServer);
+
+  const smartKeywordsQuery = useQuery({
+    queryKey: ["smart-keywords-config"],
+    enabled: !!me.data?.id,
+    staleTime: 60 * 1000,
+    queryFn: () => fetchSmartKeywordsFn().catch(() => DEFAULT_SMART_KEYWORDS_CONFIG),
+  });
+  const smartCfg = smartKeywordsQuery.data ?? DEFAULT_SMART_KEYWORDS_CONFIG;
+  const smartKeywordsEnabled =
+    !!me.data?.id &&
+    (smartCfg.applyToAll || smartCfg.enabledUserIds.includes(me.data.id));
 
   useEffect(() => {
     if (!isNew && id && id !== "nuevo") {
@@ -443,25 +457,15 @@ function Parte() {
         const upd = (p: Partial<Linea>) => set(key, r[key].map((x, j) => (j === i ? { ...x, ...p } : x)));
         if (key === "trabajos") {
           return (
-            <div key={i} className="flex items-start gap-2">
-              <Textarea
-                placeholder="Descripción del trabajo realizado..."
-                rows={2}
-                value={l.descripcion}
-                onChange={(e) => upd({ descripcion: e.target.value })}
-                className="flex-1 min-h-11"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="print:hidden text-muted-foreground hover:text-destructive shrink-0"
-                aria-label="Quitar línea"
-                onClick={() => set(key, r[key].filter((_, j) => j !== i))}
-              >
-                <X className="h-4 w-4" />
-              </Button>
-            </div>
+            <SmartTrabajoLine
+              key={i}
+              value={l.descripcion}
+              onChange={(desc) => upd({ descripcion: desc })}
+              onRemove={() => set(key, r[key].filter((_, j) => j !== i))}
+              rules={smartCfg.rules}
+              smartEnabled={smartKeywordsEnabled}
+              disabled={locked}
+            />
           );
         }
         return (
