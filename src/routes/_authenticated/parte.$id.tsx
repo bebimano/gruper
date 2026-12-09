@@ -90,6 +90,8 @@ function Parte() {
   const [autoSaveStatus, setAutoSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const lastSavedJsonRef = useRef<string | null>(null);
   const autoSavingRef = useRef(false);
+  const latestRRef = useRef<WorkReport | null>(null);
+  latestRRef.current = r;
   const sendFn = useServerFn(sendReportEmail);
   const notifyFn = useServerFn(notifyEvent);
   const logOpenFn = useServerFn(logReportOpen);
@@ -165,73 +167,114 @@ function Parte() {
     }
   }, [isNew, me.data, existing.data, r]);
 
-  // Autoguardado silencioso sin enviar en cuanto se introduce el cliente (trabajo o taller)
-  useEffect(() => {
-    if (!r || !me.data) return;
+  // Helper compartido para autoguardado silencioso sin enviar
+  const hasAnyReportContent = (rep: WorkReport): boolean => {
+    if (rep.cliente?.trim() || rep.vehiculo?.trim() || rep.direccion?.trim() || rep.de?.trim()) return true;
+    if (rep.observaciones?.trim() || rep.solicitadoPor?.trim() || rep.firma) return true;
+    if ((rep.fotos ?? []).length > 0) return true;
+    if (rep.trabajos?.some((t) => t.descripcion?.trim())) return true;
+    if (rep.materialesLista?.some((m) => m.descripcion?.trim() || m.codigo?.trim())) return true;
+    if (rep.dias?.some((d) => d.idaDe || d.idaA || d.vueltaDe || d.vueltaA || d.mananaDe || d.tardeDe)) return true;
+    return false;
+  };
+
+  const runSilentAutoSave = async (requireClient: boolean) => {
+    const currentR = latestRRef.current;
+    if (!currentR || !me.data) return;
     const isAlreadyClosed = !!existing.data?.closed;
     const userIsAdmin = !!me.data.isAdmin;
     const isLocked = isAlreadyClosed && !userIsAdmin;
     if (isLocked || saving || sending || closingConfirmOpen || autoSavingRef.current) return;
-    if (!r.cliente?.trim()) return;
+    if (requireClient && !currentR.cliente?.trim()) return;
+    if (!requireClient && !hasAnyReportContent(currentR)) return;
 
-    const currentJson = JSON.stringify(r);
+    const currentJson = JSON.stringify(currentR);
     if (lastSavedJsonRef.current === currentJson) return;
 
-    const timer = window.setTimeout(async () => {
-      if (autoSavingRef.current) return;
-      autoSavingRef.current = true;
-      setAutoSaveStatus("saving");
-      try {
-        const payload = r as unknown as NonNullable<Json>;
-        let res;
-        if (isNew) {
-          let userNumber: number | undefined;
-          try {
-            const numResult = await getNextNumFn();
-            userNumber = numResult.nextNumber;
-          } catch {
-            // Usar numeración por defecto si falla
-          }
-          res = await supabase
-            .from("work_reports")
-            .insert({
-              data: payload,
-              closed: false,
-              ...(userNumber !== undefined ? { user_number: userNumber } : {}),
-            })
-            .select("id, number, user_number")
-            .single();
-        } else {
-          res = await supabase
-            .from("work_reports")
-            .update({
-              data: payload,
-              closed: isAlreadyClosed,
-              updated_at: new Date().toISOString(),
-            })
-            .eq("id", id)
-            .select("id, number, user_number")
-            .single();
+    autoSavingRef.current = true;
+    setAutoSaveStatus("saving");
+    try {
+      const payload = currentR as unknown as NonNullable<Json>;
+      let res;
+      if (isNew) {
+        let userNumber: number | undefined;
+        try {
+          const numResult = await getNextNumFn();
+          userNumber = numResult.nextNumber;
+        } catch {
+          // Usar numeración por defecto si falla
         }
-        if (res.error) throw res.error;
-        lastSavedJsonRef.current = currentJson;
-        qc.invalidateQueries({ queryKey: ["work-reports"] });
-        qc.invalidateQueries({ queryKey: ["work-report", res.data.id] });
-        if (isNew) {
-          notifyFn({ data: { event: "new_report", id: res.data.id } }).catch(() => {});
-          navigate({ to: "/parte/$id", params: { id: res.data.id }, replace: true });
-        }
-        setAutoSaveStatus("saved");
-      } catch (err) {
-        console.warn("Error en autoguardado:", err);
-        setAutoSaveStatus("idle");
-      } finally {
-        autoSavingRef.current = false;
+        res = await supabase
+          .from("work_reports")
+          .insert({
+            data: payload,
+            closed: false,
+            ...(userNumber !== undefined ? { user_number: userNumber } : {}),
+          })
+          .select("id, number, user_number")
+          .single();
+      } else {
+        res = await supabase
+          .from("work_reports")
+          .update({
+            data: payload,
+            closed: isAlreadyClosed,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", id)
+          .select("id, number, user_number")
+          .single();
       }
-    }, 1100);
+      if (res.error) throw res.error;
+      lastSavedJsonRef.current = currentJson;
+      qc.invalidateQueries({ queryKey: ["work-reports"] });
+      qc.invalidateQueries({ queryKey: ["work-report", res.data.id] });
+      if (isNew) {
+        notifyFn({ data: { event: "new_report", id: res.data.id } }).catch(() => {});
+        navigate({ to: "/parte/$id", params: { id: res.data.id }, replace: true });
+      }
+      setAutoSaveStatus("saved");
+    } catch (err) {
+      console.warn("Error en autoguardado:", err);
+      setAutoSaveStatus("idle");
+    } finally {
+      autoSavingRef.current = false;
+    }
+  };
 
+  // Autoguardado inmediato (1.1s) en cuanto se introduce el cliente (trabajo o taller)
+  useEffect(() => {
+    if (!r?.cliente?.trim()) return;
+    const timer = window.setTimeout(() => {
+      void runSilentAutoSave(true);
+    }, 1100);
     return () => window.clearTimeout(timer);
   }, [r, id, isNew, saving, sending, closingConfirmOpen, existing.data?.closed, me.data]);
+
+  // Autoguardado periódico cada 30 segundos y al pasar a segundo plano por si se cierra la app
+  useEffect(() => {
+    if (!me.data) return;
+    const interval = window.setInterval(() => {
+      void runSilentAutoSave(false);
+    }, 30_000);
+
+    const handleBackground = () => {
+      if (document.visibilityState === "hidden") {
+        void runSilentAutoSave(false);
+      }
+    };
+    const handlePageHide = () => {
+      void runSilentAutoSave(false);
+    };
+
+    document.addEventListener("visibilitychange", handleBackground);
+    window.addEventListener("pagehide", handlePageHide);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleBackground);
+      window.removeEventListener("pagehide", handlePageHide);
+    };
+  }, [id, isNew, saving, sending, closingConfirmOpen, existing.data?.closed, me.data]);
 
   if (!r) return <p className="p-8 text-center text-muted-foreground">{existing.isFetched && !existing.data ? "Parte no encontrado" : "Cargando…"}</p>;
 
