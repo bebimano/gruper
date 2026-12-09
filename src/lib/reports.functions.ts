@@ -1361,7 +1361,18 @@ export const saveSmartKeywordsConfigServer = createServerFn({ method: "POST" })
             keywords: z.array(z.string()),
             title: z.string(),
             fields: z.array(
-              z.enum(["serial_new", "serial_old", "work_hours", "ownership", "notes"])
+              z.enum([
+                "serial_new",
+                "serial_old",
+                "work_hours",
+                "ownership",
+                "notes",
+                "presion_entrada_venturi",
+                "presion_salida_venturi",
+                "aspiracion",
+                "pureza",
+                "litros_minuto",
+              ])
             ),
           })
         ),

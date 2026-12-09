@@ -131,6 +131,28 @@ export function SmartTrabajoLine({
               />
             )}
 
+            {(
+              [
+                { id: "presion_entrada_venturi", placeholder: "Presión entrada Venturi (ej. 2.5 bar)" },
+                { id: "presion_salida_venturi", placeholder: "Presión salida Venturi (ej. 1.2 bar)" },
+                { id: "aspiracion", placeholder: "Aspiración (ej. -0.4 bar)" },
+                { id: "pureza", placeholder: "Pureza (ej. 93%)" },
+                { id: "litros_minuto", placeholder: "Litros por minuto (ej. 10 L/min)" },
+              ] as const
+            ).map(
+              (cfg) =>
+                matchedRule.fields.includes(cfg.id) && (
+                  <Input
+                    key={cfg.id}
+                    placeholder={cfg.placeholder}
+                    value={fields[cfg.id] ?? ""}
+                    onChange={(e) => setFields((p) => ({ ...p, [cfg.id]: e.target.value }))}
+                    onKeyDown={handleKeyDown}
+                    className="h-9 text-xs bg-background"
+                  />
+                )
+            )}
+
             {matchedRule.fields.includes("notes") && (
               <Input
                 placeholder="Observación / detalle extra"

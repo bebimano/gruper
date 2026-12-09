@@ -3,7 +3,12 @@ export type SmartFieldType =
   | "serial_old"
   | "work_hours"
   | "ownership"
-  | "notes";
+  | "notes"
+  | "presion_entrada_venturi"
+  | "presion_salida_venturi"
+  | "aspiracion"
+  | "pureza"
+  | "litros_minuto";
 
 export const SMART_FIELD_OPTIONS: Array<{
   id: SmartFieldType;
@@ -14,6 +19,11 @@ export const SMART_FIELD_OPTIONS: Array<{
   { id: "serial_old", label: "Nº de serie retirado", shortLabel: "N/S retirado" },
   { id: "work_hours", label: "Horas de trabajo", shortLabel: "Horas trabajo" },
   { id: "ownership", label: "Propiedad (Gruper / Cliente)", shortLabel: "Gruper / Cliente" },
+  { id: "presion_entrada_venturi", label: "Presión entrada Venturi", shortLabel: "P. entrada Venturi" },
+  { id: "presion_salida_venturi", label: "Presión salida Venturi", shortLabel: "P. salida Venturi" },
+  { id: "aspiracion", label: "Aspiración", shortLabel: "Aspiración" },
+  { id: "pureza", label: "Pureza", shortLabel: "Pureza" },
+  { id: "litros_minuto", label: "Litros por minuto", shortLabel: "L/min" },
   { id: "notes", label: "Observación / detalle", shortLabel: "Detalle extra" },
 ];
 
@@ -87,6 +97,11 @@ export interface SmartFieldValues {
   serial_old?: string;
   work_hours?: string;
   ownership?: "Gruper" | "Cliente" | "";
+  presion_entrada_venturi?: string;
+  presion_salida_venturi?: string;
+  aspiracion?: string;
+  pureza?: string;
+  litros_minuto?: string;
   notes?: string;
 }
 
@@ -111,6 +126,23 @@ export function formatSmartCompletion(
     const rawH = values.work_hours.trim();
     const formattedH = /\bh\b/i.test(rawH) ? rawH : `${rawH} h`;
     parts.push(`Horas de funcionamiento: ${formattedH}`);
+  }
+  if (values.presion_entrada_venturi?.trim()) {
+    parts.push(`Presión entrada Venturi: ${values.presion_entrada_venturi.trim()}`);
+  }
+  if (values.presion_salida_venturi?.trim()) {
+    parts.push(`Presión salida Venturi: ${values.presion_salida_venturi.trim()}`);
+  }
+  if (values.aspiracion?.trim()) {
+    parts.push(`Aspiración: ${values.aspiracion.trim()}`);
+  }
+  if (values.pureza?.trim()) {
+    const rawP = values.pureza.trim();
+    parts.push(`Pureza: ${rawP.includes("%") ? rawP : `${rawP}%`}`);
+  }
+  if (values.litros_minuto?.trim()) {
+    const rawL = values.litros_minuto.trim();
+    parts.push(`Caudal: ${/l\/m|lpm/i.test(rawL) ? rawL : `${rawL} L/min`}`);
   }
   if (values.ownership) {
     parts.push(`Propiedad: ${values.ownership}`);
