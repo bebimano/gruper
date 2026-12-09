@@ -46,7 +46,7 @@ function Machines() {
   const [historyMachine, setHistoryMachine] = useState<{ id: string; name: string } | null>(null);
   const listDataMachines = useServerFn(listTelemetryMachines);
   const dataMachines = useQuery({ queryKey: ["telemetry-machines"], enabled: !!me.data,
-    queryFn: () => listDataMachines(), staleTime: 0, refetchInterval: 15000 });
+    queryFn: () => listDataMachines(), staleTime: 60_000, refetchInterval: 60_000 });
   const machines = useQuery({
     queryKey: ["machines", me.data?.id],
     enabled: !!me.data,
@@ -254,10 +254,7 @@ function Machines() {
 
                     {/* Piloto LED azul del logo y texto de estado conexión activa */}
                     <div className="flex items-center gap-1.5 mt-1">
-                      <span className="relative flex h-2.5 w-2.5 shrink-0">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary shadow-[0_0_8px_#259ffd]"></span>
-                      </span>
+                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 shrink-0 bg-primary shadow-[0_0_8px_#259ffd]" />
                       <span className="text-[11px] sm:text-xs font-semibold text-foreground/90">
                         Estado: <span className="text-primary font-bold">Conexión activa</span>
                       </span>

@@ -103,10 +103,12 @@ export function ReportReminderNotifier() {
   useEffect(() => {
     if (!userId) return;
     const run = () => {
-      void dispatchPushFn().catch(() => {});
+      if (document.visibilityState === "visible") {
+        void dispatchPushFn().catch(() => {});
+      }
     };
-    const init = window.setTimeout(run, 4000);
-    const interval = window.setInterval(run, 30000);
+    const init = window.setTimeout(run, 8000);
+    const interval = window.setInterval(run, 120_000);
     return () => {
       window.clearTimeout(init);
       window.clearInterval(interval);
@@ -116,8 +118,8 @@ export function ReportReminderNotifier() {
   const configQuery = useQuery({
     queryKey: ["report-reminders-config"],
     enabled: !!userId && canReports,
-    staleTime: 60 * 1000,
-    refetchInterval: 60 * 1000,
+    staleTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000,
     queryFn: () => fetchConfig(),
   });
 
@@ -129,8 +131,8 @@ export function ReportReminderNotifier() {
   const pendingQuery = useQuery({
     queryKey: ["my-pending-unsigned-reports", userId],
     enabled: !!userId && canReports && isUserEnabled,
-    staleTime: 10 * 1000,
-    refetchInterval: 15 * 1000,
+    staleTime: 45 * 1000,
+    refetchInterval: 60 * 1000,
     queryFn: () => fetchPending(),
   });
 

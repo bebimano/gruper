@@ -101,7 +101,7 @@ function Parte() {
   const smartKeywordsQuery = useQuery({
     queryKey: ["smart-keywords-config"],
     enabled: !!me.data?.id,
-    staleTime: 60 * 1000,
+    staleTime: 5 * 60 * 1000,
     queryFn: () => fetchSmartKeywordsFn().catch(() => DEFAULT_SMART_KEYWORDS_CONFIG),
   });
   const smartCfg = smartKeywordsQuery.data ?? DEFAULT_SMART_KEYWORDS_CONFIG;
@@ -227,9 +227,8 @@ function Parte() {
       }
       if (res.error) throw res.error;
       lastSavedJsonRef.current = currentJson;
-      qc.invalidateQueries({ queryKey: ["work-reports"] });
-      qc.invalidateQueries({ queryKey: ["work-report", res.data.id] });
       if (isNew) {
+        qc.invalidateQueries({ queryKey: ["work-reports"] });
         notifyFn({ data: { event: "new_report", id: res.data.id } }).catch(() => {});
         navigate({ to: "/parte/$id", params: { id: res.data.id }, replace: true });
       }

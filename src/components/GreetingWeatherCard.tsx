@@ -85,21 +85,42 @@ export function GreetingWeatherCard({
       }
     };
 
-    // Coordenadas base (Comunidad Valenciana / l'Alcúdia)
-    fetchWeather(39.19, -0.54);
+    // Usar coordenadas en caché de sesión si ya se obtuvieron para evitar despertar el GPS en cada pantalla
+    let hasCachedCoords = false;
+    try {
+      const cached = sessionStorage.getItem("gruper_geo_coords");
+      if (cached) {
+        const { lat, lon } = JSON.parse(cached);
+        if (typeof lat === "number" && typeof lon === "number") {
+          hasCachedCoords = true;
+          fetchWeather(lat, lon);
+        }
+      }
+    } catch {}
 
-    if (typeof window !== "undefined" && "geolocation" in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          if (isMounted) {
-            fetchWeather(pos.coords.latitude, pos.coords.longitude);
-          }
-        },
-        () => {
-          // Fallback predeterminado ya cargado
-        },
-        { timeout: 8000, maximumAge: 15 * 60_000 }
-      );
+    if (!hasCachedCoords) {
+      // Coordenadas base (Comunidad Valenciana / l'Alcúdia)
+      fetchWeather(39.19, -0.54);
+
+      if (typeof window !== "undefined" && "geolocation" in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            try {
+              sessionStorage.setItem(
+                "gruper_geo_coords",
+                JSON.stringify({ lat: pos.coords.latitude, lon: pos.coords.longitude })
+              );
+            } catch {}
+            if (isMounted) {
+              fetchWeather(pos.coords.latitude, pos.coords.longitude);
+            }
+          },
+          () => {
+            // Fallback predeterminado ya cargado
+          },
+          { timeout: 8000, maximumAge: 15 * 60_000 }
+        );
+      }
     }
 
     const interval = setInterval(() => {

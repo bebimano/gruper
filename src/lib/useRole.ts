@@ -7,6 +7,8 @@ import { getMyExtraPermissions } from "@/lib/users.functions";
 export function useMe() {
   return useQuery({
     queryKey: ["me"],
+    staleTime: 5 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
     queryFn: async () => {
       const { data: u } = await supabase.auth.getUser();
       if (!u.user) return null;

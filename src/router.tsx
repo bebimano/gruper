@@ -8,8 +8,10 @@ export const getRouter = () => {
       queries: {
         // Reuse recent results when moving between screens. Mutations and
         // realtime events still invalidate their queries immediately.
-        staleTime: 30_000,
-        gcTime: 10 * 60_000,
+        staleTime: 60_000,
+        gcTime: 15 * 60_000,
+        refetchOnWindowFocus: false,
+        retry: 1,
       },
     },
   });
@@ -18,7 +20,8 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
-    defaultPreloadStaleTime: 0,
+    defaultPreload: "intent",
+    defaultPreloadStaleTime: 30_000,
   });
 
   return router;
