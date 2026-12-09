@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Plus, Printer, Trash2, X, Cpu, Download, Mail, Send, Clock, Car, FileText, Wrench, Save, Check } from "lucide-react";
+import { ArrowLeft, Plus, Printer, Trash2, X, Cpu, Download, Mail, Send, Clock, Car, FileText, Wrench, Save, Check, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
@@ -486,6 +486,60 @@ function Parte() {
     }
   }
 
+  async function closeManually() {
+    if (!r || saving || sending) return;
+    setSaving(true);
+    try {
+      const payload = r as unknown as NonNullable<Json>;
+      let res;
+      if (isNew) {
+        let userNumber: number | undefined;
+        try {
+          const numResult = await getNextNumFn();
+          userNumber = numResult.nextNumber;
+        } catch (e) {
+          console.warn("Could not get next report number, using default:", e);
+        }
+        res = await supabase
+          .from("work_reports")
+          .insert({
+            data: payload,
+            closed: true,
+            ...(userNumber !== undefined ? { user_number: userNumber } : {}),
+          })
+          .select("id, number, user_number")
+          .single();
+      } else {
+        res = await supabase
+          .from("work_reports")
+          .update({
+            data: payload,
+            closed: true,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", id)
+          .select("id, number, user_number")
+          .single();
+      }
+      if (res.error) throw res.error;
+      const savedId = res.data.id;
+      lastSavedJsonRef.current = JSON.stringify(r);
+      qc.invalidateQueries({ queryKey: ["work-reports"] });
+      qc.invalidateQueries({ queryKey: ["work-report", savedId] });
+      if (isNew) {
+        notifyFn({ data: { event: "new_report", id: savedId } }).catch(() => {});
+        navigate({ to: "/parte/$id", params: { id: savedId }, replace: true });
+      }
+      toast.success(
+        `${r.tipo === "taller" ? "Parte de taller" : "Parte de trabajo"} cerrado. Puedes enviarlo por correo cuando quieras.`
+      );
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Error al cerrar el parte");
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function remove() {
     if (!confirm("¿Eliminar este parte?")) return;
     const { error } = await supabase.from("work_reports").delete().eq("id", id);
@@ -536,6 +590,20 @@ function Parte() {
           <span className="sm:hidden">Partes</span>
         </Link>
         <div className="flex items-center gap-1.5 sm:gap-2">
+          {!closed && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={closeManually}
+              disabled={saving || sending}
+              title="Cerrar parte manualmente sin enviar todavía"
+              className="rounded-xl border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 hover:border-amber-500/60 h-9 px-2.5 sm:px-3 text-xs font-semibold gap-1.5 shadow-2xs active:scale-95 transition-all cursor-pointer"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              <span>{saving ? "Cerrando…" : "Cerrar parte"}</span>
+            </Button>
+          )}
           <SettingsDropdown />
           <Button variant="outline" size="icon" onClick={downloadPdf} disabled={downloading} aria-label="Descargar PDF" title="Descargar PDF" className="rounded-xl border-border/80 bg-card h-9 w-9 shadow-2xs hover:border-primary/50 active:scale-95 transition-all"><Download className="h-4 w-4" /></Button>
           <Button variant="outline" size="icon" onClick={handlePrint} aria-label="Imprimir o PDF" title="Imprimir" className="rounded-xl border-border/80 bg-card h-9 w-9 shadow-2xs hover:border-primary/50 active:scale-95 transition-all"><Printer className="h-4 w-4" /></Button>
@@ -915,7 +983,7 @@ function Parte() {
             <div className="flex flex-col gap-2">
               <div className="flex gap-2">
                 <Button variant="outline" className="flex-1" onClick={sendEmail} disabled={sending}>
-                  <Mail className="h-4 w-4 mr-1.5" /> {sending ? "Enviando…" : "Reenviar por correo"}
+                  <Mail className="h-4 w-4 mr-1.5" /> {sending ? "Enviando…" : "Enviar por correo"}
                 </Button>
                 {isAdmin ? (
                   <Button className="flex-1 font-semibold" onClick={handleStartClose} disabled={saving || sending}>
