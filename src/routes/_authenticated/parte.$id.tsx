@@ -21,7 +21,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { buildReportPdf, downloadReportPdf, getReportFilename } from "@/lib/report-pdf";
 import { sendReportEmail } from "@/lib/report-email.functions";
 import { notifyEvent } from "@/lib/notify.functions";
-import { logReportOpen, getNextReportNumberServer, getSmartKeywordsConfigServer } from "@/lib/reports.functions";
+import {
+  logReportOpen,
+  getNextReportNumberServer,
+  getSmartKeywordsConfigServer,
+  getClientComponentsFolderServer,
+  syncReportClientComponentsServer,
+} from "@/lib/reports.functions";
 import { DEFAULT_SMART_KEYWORDS_CONFIG } from "@/lib/smart-keywords";
 import { SmartTrabajoLine } from "@/components/SmartTrabajoLine";
 import { useWorkerInitials, formatReportNumber } from "@/lib/worker-initials";
@@ -105,6 +111,8 @@ function Parte() {
   const logOpenFn = useServerFn(logReportOpen);
   const getNextNumFn = useServerFn(getNextReportNumberServer);
   const fetchSmartKeywordsFn = useServerFn(getSmartKeywordsConfigServer);
+  const fetchClientCompFolderFn = useServerFn(getClientComponentsFolderServer);
+  const syncClientCompFn = useServerFn(syncReportClientComponentsServer);
 
   const smartKeywordsQuery = useQuery({
     queryKey: ["smart-keywords-config"],
@@ -204,6 +212,16 @@ function Parte() {
   const clientEquipment = (allEquipment.data ?? []).filter(
     (eq) => eq.client_name.trim().toLowerCase() === r?.cliente?.trim().toLowerCase(),
   );
+  const clientCompFolder = useQuery({
+    queryKey: ["client-components-folder", r?.cliente?.trim().toLowerCase() ?? ""],
+    enabled: !!r?.cliente?.trim(),
+    staleTime: 60 * 1000,
+    queryFn: () =>
+      fetchClientCompFolderFn({ data: { clientName: r!.cliente } }).catch(() => ({
+        enabled: false,
+        items: [],
+      })),
+  });
 
   useEffect(() => {
     if (isNew && me.data && !r) {
@@ -316,6 +334,15 @@ function Parte() {
       }
       if (res.error) throw res.error;
       lastSavedJsonRef.current = currentJson;
+      if (currentR.cliente?.trim()) {
+        syncClientCompFn({
+          data: {
+            clientName: currentR.cliente,
+            reportId: res.data.id,
+            trabajos: currentR.trabajos ?? [],
+          },
+        }).catch(() => {});
+      }
       if (isNew) {
         qc.invalidateQueries({ queryKey: ["work-reports"] });
         notifyFn({ data: { event: "new_report", id: res.data.id } }).catch(() => {});
@@ -480,6 +507,15 @@ function Parte() {
           .single();
       }
       if (res.error) throw res.error;
+      if (r!.cliente?.trim()) {
+        syncClientCompFn({
+          data: {
+            clientName: r!.cliente,
+            reportId: res.data.id,
+            trabajos: r!.trabajos ?? [],
+          },
+        }).catch(() => {});
+      }
       toast.success(isAlreadyClosed ? "Cambios guardados sin enviar" : "Borrador guardado");
       qc.invalidateQueries({ queryKey: ["work-reports"] });
       qc.invalidateQueries({ queryKey: ["work-report", res.data.id] });
@@ -564,6 +600,15 @@ function Parte() {
 
       if (res.error) throw res.error;
       const savedId = res.data.id;
+      if (updatedReport.cliente?.trim()) {
+        syncClientCompFn({
+          data: {
+            clientName: updatedReport.cliente,
+            reportId: savedId,
+            trabajos: updatedReport.trabajos ?? [],
+          },
+        }).catch(() => {});
+      }
       const rawSavedNum = res.data.user_number ?? res.data.number;
       const savedNum = formatReportNumber(creatorInitials, new Date(), rawSavedNum);
       toast.success(`${selectedTipo === "taller" ? "Parte de taller" : "Parte de trabajo"} Nº ${savedNum} cerrado`);
@@ -657,6 +702,15 @@ function Parte() {
       }
       if (res.error) throw res.error;
       const savedId = res.data.id;
+      if (r.cliente?.trim()) {
+        syncClientCompFn({
+          data: {
+            clientName: r.cliente,
+            reportId: savedId,
+            trabajos: r.trabajos ?? [],
+          },
+        }).catch(() => {});
+      }
       lastSavedJsonRef.current = JSON.stringify(r);
       qc.invalidateQueries({ queryKey: ["work-reports"] });
       qc.invalidateQueries({ queryKey: ["work-report", savedId] });
@@ -700,6 +754,7 @@ function Parte() {
               onRemove={() => set(key, r[key].filter((_, j) => j !== i))}
               rules={smartCfg.rules}
               smartEnabled={smartKeywordsEnabled}
+              savedComponents={clientCompFolder.data?.enabled ? clientCompFolder.data.items : []}
               disabled={locked}
             />
           );

@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-const LATEST_CHANGELOG_ID = "2026-12-10";
+const LATEST_CHANGELOG_ID = "2026-12-10-v2";
 const SEEN_KEY = "gruper_changelog_seen_version";
 
 type ChangeType = "Nuevo" | "Mejorado" | "Diseño";
@@ -79,6 +79,11 @@ const CHANGELOG_GROUPS: ChangeGroup[] = [
     category: "Partes de trabajo y taller",
     icon: Wrench,
     items: [
+      {
+        type: "Nuevo",
+        title: "Carpeta de componentes por cliente",
+        description: "Guarda automáticamente concentradores, bombas, ozono o venturi con sus N/S y horas.",
+      },
       {
         type: "Nuevo",
         title: "Modo offline completo en partes",

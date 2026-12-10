@@ -1425,3 +1425,325 @@ export const saveSmartKeywordsConfigServer = createServerFn({ method: "POST" })
 
     return { ok: true };
   });
+
+const CLIENT_COMPONENTS_CONFIG_KEY = "__CLIENT_COMPONENTS_CONFIG__";
+const CLIENT_COMP_FOLDER_PREFIX = "__CLIENT_COMP_FOLDER__";
+
+/**
+ * Lee la configuración global de componentes por cliente (Concentradores, Bombas, Ozono, Venturi, etc.).
+ */
+export const getClientComponentsConfigServer = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async () => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { parseClientComponentsConfig } = await import("./client-components");
+    const { data: row } = await supabaseAdmin
+      .from("client_equipment")
+      .select("num_serie")
+      .eq("client_name", CLIENT_COMPONENTS_CONFIG_KEY)
+      .limit(1)
+      .maybeSingle();
+
+    return parseClientComponentsConfig((row as any)?.num_serie);
+  });
+
+/**
+ * Admin: Guarda la configuración de tipos de componentes y activación por cliente.
+ */
+export const saveClientComponentsConfigServer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        types: z.array(
+          z.object({
+            id: z.string().min(1),
+            name: z.string(),
+            keywords: z.array(z.string()),
+            autoSave: z.boolean(),
+            enabled: z.boolean(),
+          })
+        ),
+        applyToAllClients: z.boolean(),
+        enabledClients: z.array(z.string()),
+        disabledClients: z.array(z.string()),
+      })
+      .parse(d)
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: adminRole } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (!adminRole) throw new Error("No autorizado");
+
+    const payload = JSON.stringify(data);
+    const { data: existingRows, error: fetchErr } = await supabaseAdmin
+      .from("client_equipment")
+      .select("id")
+      .eq("client_name", CLIENT_COMPONENTS_CONFIG_KEY);
+    if (fetchErr) throw fetchErr;
+
+    if (existingRows && existingRows.length > 0) {
+      const [first, ...rest] = existingRows;
+      const { error } = await supabaseAdmin
+        .from("client_equipment")
+        .update({ num_serie: payload } as any)
+        .eq("id", first.id);
+      if (error) throw error;
+      if (rest.length > 0) {
+        await supabaseAdmin
+          .from("client_equipment")
+          .delete()
+          .in("id", rest.map((r) => r.id));
+      }
+    } else {
+      const { error } = await supabaseAdmin
+        .from("client_equipment")
+        .insert({
+          client_name: CLIENT_COMPONENTS_CONFIG_KEY,
+          tipo_maquina: "client_components_config",
+          num_serie: payload,
+        } as any);
+      if (error) throw error;
+    }
+    return { ok: true };
+  });
+
+/**
+ * Lee los componentes guardados en la carpeta de un cliente concreto.
+ */
+export const getClientComponentsFolderServer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ clientName: z.string() }).parse(d))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const {
+      normalizeClientKey,
+      parseClientComponentsConfig,
+      isClientComponentsEnabledForClient,
+    } = await import("./client-components");
+    type SavedItem = import("./client-components").ClientSavedComponent;
+
+    const key = normalizeClientKey(data.clientName);
+    if (!key) return { enabled: false, items: [] as SavedItem[] };
+
+    const [{ data: cfgRow }, { data: folderRow }] = await Promise.all([
+      supabaseAdmin
+        .from("client_equipment")
+        .select("num_serie")
+        .eq("client_name", CLIENT_COMPONENTS_CONFIG_KEY)
+        .limit(1)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("client_equipment")
+        .select("num_serie")
+        .eq("client_name", `${CLIENT_COMP_FOLDER_PREFIX}${key}`)
+        .limit(1)
+        .maybeSingle(),
+    ]);
+
+    const config = parseClientComponentsConfig((cfgRow as any)?.num_serie);
+    const enabled = isClientComponentsEnabledForClient(config, key);
+
+    let items: SavedItem[] = [];
+    try {
+      const parsed = JSON.parse((folderRow as any)?.num_serie || "[]");
+      if (Array.isArray(parsed)) items = parsed;
+    } catch {}
+
+    return { enabled, items };
+  });
+
+/**
+ * Admin: Guarda manualmente la carpeta de componentes de un cliente (añadir / borrar).
+ */
+export const saveClientComponentsFolderServer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        clientName: z.string().min(1),
+        items: z.array(
+          z.object({
+            id: z.string(),
+            componentTypeId: z.string(),
+            componentName: z.string(),
+            serialNumber: z.string(),
+            workHours: z.string().optional(),
+            ownership: z.string().optional(),
+            lastAction: z.string().optional(),
+            lastReportId: z.string().optional(),
+            updatedAt: z.string(),
+          })
+        ),
+      })
+      .parse(d)
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { normalizeClientKey } = await import("./client-components");
+
+    const { data: adminRole } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (!adminRole) throw new Error("No autorizado");
+
+    const folderKey = `${CLIENT_COMP_FOLDER_PREFIX}${normalizeClientKey(data.clientName)}`;
+    const payload = JSON.stringify(data.items);
+
+    const { data: existingRows } = await supabaseAdmin
+      .from("client_equipment")
+      .select("id")
+      .eq("client_name", folderKey);
+
+    if (existingRows && existingRows.length > 0) {
+      const [first, ...rest] = existingRows;
+      const { error } = await supabaseAdmin
+        .from("client_equipment")
+        .update({ num_serie: payload } as any)
+        .eq("id", first.id);
+      if (error) throw error;
+      if (rest.length > 0) {
+        await supabaseAdmin
+          .from("client_equipment")
+          .delete()
+          .in("id", rest.map((r) => r.id));
+      }
+    } else {
+      const { error } = await supabaseAdmin
+        .from("client_equipment")
+        .insert({
+          client_name: folderKey,
+          tipo_maquina: "client_components_folder",
+          num_serie: payload,
+        } as any);
+      if (error) throw error;
+    }
+
+    return { ok: true };
+  });
+
+/**
+ * Autoguarda en la carpeta del cliente los componentes detectados en las líneas de trabajo de un parte.
+ */
+export const syncReportClientComponentsServer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        clientName: z.string(),
+        reportId: z.string().optional(),
+        trabajos: z.array(z.object({ descripcion: z.string() })),
+      })
+      .parse(d)
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const {
+      normalizeClientKey,
+      parseClientComponentsConfig,
+      isClientComponentsEnabledForClient,
+      matchComponentTypeForText,
+      extractComponentDetailsFromLine,
+    } = await import("./client-components");
+    type SavedItem = import("./client-components").ClientSavedComponent;
+
+    const clientKey = normalizeClientKey(data.clientName);
+    if (!clientKey) return { saved: 0 };
+
+    const folderKey = `${CLIENT_COMP_FOLDER_PREFIX}${clientKey}`;
+    const [{ data: cfgRow }, { data: folderRows }] = await Promise.all([
+      supabaseAdmin
+        .from("client_equipment")
+        .select("num_serie")
+        .eq("client_name", CLIENT_COMPONENTS_CONFIG_KEY)
+        .limit(1)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("client_equipment")
+        .select("id, num_serie")
+        .eq("client_name", folderKey),
+    ]);
+
+    const config = parseClientComponentsConfig((cfgRow as any)?.num_serie);
+    if (!isClientComponentsEnabledForClient(config, clientKey)) {
+      return { saved: 0 };
+    }
+
+    const autoSaveTypes = config.types.filter((t) => t.enabled && t.autoSave);
+    if (autoSaveTypes.length === 0) return { saved: 0 };
+
+    let items: SavedItem[] = [];
+    const firstRow = folderRows?.[0];
+    if (firstRow) {
+      try {
+        const parsed = JSON.parse((firstRow as any).num_serie || "[]");
+        if (Array.isArray(parsed)) items = parsed;
+      } catch {}
+    }
+
+    let changes = 0;
+    const nowIso = new Date().toISOString();
+
+    for (const line of data.trabajos) {
+      const matchedType = matchComponentTypeForText(line.descripcion, autoSaveTypes);
+      if (!matchedType) continue;
+      const extracted = extractComponentDetailsFromLine(
+        line.descripcion,
+        matchedType,
+        data.reportId
+      );
+      if (!extracted) continue;
+
+      const normSerial = extracted.serialNumber.trim().toLowerCase();
+      const existingIdx = items.findIndex(
+        (x) =>
+          x.componentTypeId === extracted.componentTypeId &&
+          x.serialNumber.trim().toLowerCase() === normSerial
+      );
+
+      if (existingIdx >= 0) {
+        items[existingIdx] = {
+          ...items[existingIdx],
+          componentName: extracted.componentName,
+          workHours: extracted.workHours || items[existingIdx].workHours,
+          ownership: extracted.ownership || items[existingIdx].ownership,
+          lastAction: extracted.lastAction,
+          lastReportId: extracted.lastReportId || items[existingIdx].lastReportId,
+          updatedAt: nowIso,
+        };
+      } else {
+        items.unshift({
+          id: `cc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          ...extracted,
+          updatedAt: nowIso,
+        });
+      }
+      changes += 1;
+    }
+
+    if (changes === 0) return { saved: 0 };
+
+    const payload = JSON.stringify(items);
+    if (firstRow) {
+      await supabaseAdmin
+        .from("client_equipment")
+        .update({ num_serie: payload } as any)
+        .eq("id", (firstRow as any).id);
+    } else {
+      await supabaseAdmin.from("client_equipment").insert({
+        client_name: folderKey,
+        tipo_maquina: "client_components_folder",
+        num_serie: payload,
+      } as any);
+    }
+
+    return { saved: changes };
+  });

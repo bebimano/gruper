@@ -29,6 +29,7 @@ import {
   History,
   BellRing,
   Wand2,
+  FolderKanban,
 } from "lucide-react";
 import { GreetingWeatherCard } from "@/components/GreetingWeatherCard";
 import { SettingsDropdown } from "@/components/SettingsDropdown";
@@ -77,6 +78,7 @@ const ClientReportsSummaryAdmin = lazy(() => import("@/components/ClientReportsS
 const WorkerReportConfigAdmin = lazy(() => import("@/components/WorkerReportConfigAdmin").then((m) => ({ default: m.WorkerReportConfigAdmin })));
 const ReportRemindersAdmin = lazy(() => import("@/components/ReportRemindersAdmin").then((m) => ({ default: m.ReportRemindersAdmin })));
 const SmartKeywordsAdmin = lazy(() => import("@/components/SmartKeywordsAdmin").then((m) => ({ default: m.SmartKeywordsAdmin })));
+const ClientComponentsAdmin = lazy(() => import("@/components/ClientComponentsAdmin").then((m) => ({ default: m.ClientComponentsAdmin })));
 
 function EditRequests() {
   const qc = useQueryClient();
@@ -139,6 +141,7 @@ const ADMIN_TABS = [
   { value: "clients", label: "Usuarios", icon: Users },
   { value: "daily_jobs", label: "Trabajos al día", icon: CalendarCheck },
   { value: "equipment", label: "Equipos", icon: Boxes },
+  { value: "client_components", label: "Componentes por cliente", icon: FolderKanban },
   { value: "client_reports", label: "Partes por cliente", icon: Building2 },
   { value: "reports", label: "Partes", icon: FileText },
   { value: "reminders", label: "Avisos de partes", icon: BellRing },
@@ -242,6 +245,7 @@ function Admin() {
         </TabsContent>
         <TabsContent value="daily_jobs"><DailyWorkSummaryAdmin /></TabsContent>
         <TabsContent value="equipment"><div className="mt-4"><ClientEquipmentAdmin /></div></TabsContent>
+        <TabsContent value="client_components"><div className="mt-4"><ClientComponentsAdmin /></div></TabsContent>
         <TabsContent value="client_reports"><div className="mt-4"><ClientReportsSummaryAdmin /></div></TabsContent>
         <TabsContent value="opens"><OpensLog /></TabsContent>
         <TabsContent value="messages"><ContactMessages /></TabsContent>

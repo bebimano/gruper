@@ -1,14 +1,16 @@
 import { useState } from "react";
-import { Sparkles, Check, X } from "lucide-react";
+import { Sparkles, Check, X, History } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   findMatchingKeywordRule,
   formatSmartCompletion,
+  normalizeKeywordText,
   type SmartFieldValues,
   type SmartKeywordRule,
 } from "@/lib/smart-keywords";
+import type { ClientSavedComponent } from "@/lib/client-components";
 
 interface SmartTrabajoLineProps {
   value: string;
@@ -16,6 +18,7 @@ interface SmartTrabajoLineProps {
   onRemove: () => void;
   rules: SmartKeywordRule[];
   smartEnabled: boolean;
+  savedComponents?: ClientSavedComponent[];
   disabled?: boolean;
 }
 
@@ -25,6 +28,7 @@ export function SmartTrabajoLine({
   onRemove,
   rules,
   smartEnabled,
+  savedComponents = [],
   disabled = false,
 }: SmartTrabajoLineProps) {
   const [dismissedRuleId, setDismissedRuleId] = useState<string | null>(null);
@@ -34,6 +38,22 @@ export function SmartTrabajoLine({
     smartEnabled && !disabled ? findMatchingKeywordRule(value, rules) : null;
 
   const showCard = matchedRule !== null && dismissedRuleId !== matchedRule.id;
+
+  // Filtrar los N/S guardados del cliente que correspondan a este componente (o mostrar todos si hay pocos)
+  const relevantSaved = (() => {
+    if (!matchedRule || savedComponents.length === 0) return [];
+    const normTitle = normalizeKeywordText(matchedRule.title);
+    const matching = savedComponents.filter((c) => {
+      const nc = normalizeKeywordText(c.componentName);
+      return (
+        normTitle.includes("concentrador") && nc.includes("concentrador") ||
+        normTitle.includes("bomba") && nc.includes("bomba") ||
+        normTitle.includes(nc) ||
+        nc.includes(normTitle)
+      );
+    });
+    return matching.length > 0 ? matching : savedComponents;
+  })();
 
   const handleApply = () => {
     if (!matchedRule) return;
@@ -95,6 +115,39 @@ export function SmartTrabajoLine({
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
+
+          {relevantSaved.length > 0 && (
+            <div className="space-y-1">
+              <span className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1">
+                <History className="h-3 w-3 text-primary" /> N/S guardados de este cliente (pulsa para rellenar):
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {relevantSaved.map((sc) => (
+                  <button
+                    key={sc.id}
+                    type="button"
+                    onClick={() =>
+                      setFields((p) => ({
+                        ...p,
+                        serial_new: sc.serialNumber !== "Sin N/S" ? sc.serialNumber : p.serial_new,
+                        work_hours: sc.workHours || p.work_hours,
+                        ownership:
+                          sc.ownership === "Gruper" || sc.ownership === "Cliente"
+                            ? sc.ownership
+                            : p.ownership,
+                      }))
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-background px-2.5 py-1 text-xs font-medium text-foreground hover:border-primary hover:bg-primary/10 transition-colors cursor-pointer"
+                  >
+                    <span className="font-mono font-bold text-primary">{sc.serialNumber}</span>
+                    {sc.workHours && (
+                      <span className="text-[11px] text-muted-foreground">· {sc.workHours}</span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {matchedRule.fields.includes("serial_new") && (

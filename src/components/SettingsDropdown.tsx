@@ -17,6 +17,7 @@ import {
   Bell,
   BellRing,
   Wand2,
+  FolderKanban,
   ArrowRight,
   Sparkles,
 } from "lucide-react";
@@ -62,6 +63,13 @@ export const SETTINGS_SUBMENUS: SettingsSubmenuItem[] = [
     label: "Equipos",
     description: "Asignación de máquinas por cliente",
     icon: Boxes,
+    category: "equipos",
+  },
+  {
+    value: "client_components",
+    label: "Componentes cliente",
+    description: "Concentradores, bombas, ozono, venturi…",
+    icon: FolderKanban,
     category: "equipos",
   },
   {
