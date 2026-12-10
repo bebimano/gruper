@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-const LATEST_CHANGELOG_ID = "2026-12-09";
+const LATEST_CHANGELOG_ID = "2026-12-10";
 const SEEN_KEY = "gruper_changelog_seen_version";
 
 type ChangeType = "Nuevo" | "Mejorado" | "Diseño";
@@ -79,6 +79,16 @@ const CHANGELOG_GROUPS: ChangeGroup[] = [
     category: "Partes de trabajo y taller",
     icon: Wrench,
     items: [
+      {
+        type: "Nuevo",
+        title: "Modo offline completo en partes",
+        description: "Abre, crea y guarda partes sin internet; al volver la conexión se envían solos.",
+      },
+      {
+        type: "Nuevo",
+        title: "Dos trabajadores por parte",
+        description: "Añade un 2º técnico con sus horarios completos sin kilómetros de coche.",
+      },
       {
         type: "Nuevo",
         title: "Detección inteligente al escribir",
@@ -222,7 +232,7 @@ export function AppChangelogButton() {
           <div className="p-3.5 border-t border-border/70 bg-card flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-              Actualizado · 09/12/2026
+              Actualizado · 10/12/2026
             </span>
             <Button
               type="button"

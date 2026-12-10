@@ -19,6 +19,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/useRole";
 import { normalizeReport } from "@/lib/work-report";
 import { useWorkerInitials, formatReportNumber } from "@/lib/worker-initials";
+import {
+  cacheReportsList,
+  getCachedReportsList,
+  getOfflineReports,
+  isOfflineError,
+} from "@/lib/offline-reports";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SettingsDropdown } from "@/components/SettingsDropdown";
@@ -80,18 +86,51 @@ function Partes() {
     queryKey: ["work-reports", me.data?.id, canViewAll],
     enabled: !!me.data?.canReports,
     queryFn: async () => {
-      let q = supabase
-        .from("work_reports")
-        .select("id, number, user_number, data, created_at, user_id, closed")
-        .order("created_at", { ascending: false });
+      const mergeOffline = (remoteList: RawReport[]): RawReport[] => {
+        const offlineItems = getOfflineReports();
+        const byId = new Map<string, RawReport>();
+        for (const r of remoteList) byId.set(r.id, r);
+        for (const off of offlineItems) {
+          const idKey = off.remoteId || off.localId;
+          byId.set(idKey, {
+            id: idKey,
+            number: 0,
+            user_number: null,
+            data: off.report,
+            created_at: off.createdAt,
+            user_id: off.userId,
+            closed: off.closed,
+          });
+        }
+        return Array.from(byId.values()).sort(
+          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        );
+      };
 
-      if (!canViewAll && me.data?.id) {
-        q = q.eq("user_id", me.data.id);
+      try {
+        if (typeof navigator !== "undefined" && !navigator.onLine) {
+          return mergeOffline(getCachedReportsList() as RawReport[]);
+        }
+        let q = supabase
+          .from("work_reports")
+          .select("id, number, user_number, data, created_at, user_id, closed")
+          .order("created_at", { ascending: false });
+
+        if (!canViewAll && me.data?.id) {
+          q = q.eq("user_id", me.data.id);
+        }
+
+        const { data, error } = await q;
+        if (error) throw error;
+        const list = (data ?? []) as RawReport[];
+        cacheReportsList(list);
+        return mergeOffline(list);
+      } catch (err) {
+        if (isOfflineError(err)) {
+          return mergeOffline(getCachedReportsList() as RawReport[]);
+        }
+        throw err;
       }
-
-      const { data, error } = await q;
-      if (error) throw error;
-      return (data ?? []) as RawReport[];
     },
   });
 

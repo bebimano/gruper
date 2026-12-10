@@ -25,6 +25,13 @@ import { logReportOpen, getNextReportNumberServer, getSmartKeywordsConfigServer 
 import { DEFAULT_SMART_KEYWORDS_CONFIG } from "@/lib/smart-keywords";
 import { SmartTrabajoLine } from "@/components/SmartTrabajoLine";
 import { useWorkerInitials, formatReportNumber } from "@/lib/worker-initials";
+import {
+  cacheSingleReport,
+  getCachedSingleReport,
+  getOfflineReportById,
+  isOfflineError,
+  upsertOfflineReport,
+} from "@/lib/offline-reports";
 import { ReportPhotos } from "@/components/ReportPhotos";
 import { WorkTimeTracker } from "@/components/WorkTimeTracker";
 import { DietasGastosSelector } from "@/components/DietasGastosSelector";
@@ -118,13 +125,54 @@ function Parte() {
     }
   }, [id, isNew]);
 
+  const isOfflineId = id.startsWith("offline-");
+
   const existing = useQuery({
     queryKey: ["work-report", id],
     enabled: !isNew,
     queryFn: async () => {
-      const { data, error } = await supabase.from("work_reports").select("*").eq("id", id).maybeSingle();
-      if (error) throw error;
-      return data;
+      if (isOfflineId) {
+        const local = getOfflineReportById(id);
+        if (!local) return null;
+        return {
+          id: local.localId,
+          number: 0,
+          user_number: null,
+          user_id: local.userId,
+          created_at: local.createdAt,
+          closed: local.closed,
+          data: local.report as unknown as Json,
+          edit_requested: false,
+          edit_used: false,
+          updated_at: local.updatedAt,
+        };
+      }
+      try {
+        const { data, error } = await supabase.from("work_reports").select("*").eq("id", id).maybeSingle();
+        if (error) throw error;
+        if (data) cacheSingleReport(id, data);
+        return data;
+      } catch (err) {
+        if (isOfflineError(err)) {
+          const local = getOfflineReportById(id);
+          if (local) {
+            return {
+              id: local.localId,
+              number: 0,
+              user_number: null,
+              user_id: local.userId,
+              created_at: local.createdAt,
+              closed: local.closed,
+              data: local.report as unknown as Json,
+              edit_requested: false,
+              edit_used: false,
+              updated_at: local.updatedAt,
+            };
+          }
+          return getCachedSingleReport(id);
+        }
+        throw err;
+      }
     },
   });
 
@@ -179,6 +227,40 @@ function Parte() {
     return false;
   };
 
+  const saveOfflineLocal = (
+    targetReport: WorkReport,
+    closedFlag: boolean,
+    pendingEmailFlag: boolean
+  ): string => {
+    const existingOffline = !isNew ? getOfflineReportById(id) : null;
+    const localId = existingOffline?.localId || (isNew ? `offline-${Date.now()}` : id);
+    const remoteId = existingOffline?.remoteId || (!isNew && !isOfflineId ? id : undefined);
+    const nowIso = new Date().toISOString();
+
+    upsertOfflineReport({
+      localId,
+      ...(remoteId ? { remoteId } : {}),
+      userId: creatorUserId || me.data?.id || "",
+      creatorName: creatorName || me.data?.username || "",
+      creatorInitials: creatorInitials || "",
+      report: targetReport,
+      closed: closedFlag,
+      pendingSync: true,
+      pendingEmail: pendingEmailFlag || !!existingOffline?.pendingEmail,
+      createdAt: existing.data?.created_at || existingOffline?.createdAt || nowIso,
+      updatedAt: nowIso,
+    });
+
+    lastSavedJsonRef.current = JSON.stringify(targetReport);
+    qc.invalidateQueries({ queryKey: ["work-reports"] });
+    if (isNew) {
+      navigate({ to: "/parte/$id", params: { id: localId }, replace: true });
+    } else {
+      qc.invalidateQueries({ queryKey: ["work-report", id] });
+    }
+    return localId;
+  };
+
   const runSilentAutoSave = async (requireClient: boolean) => {
     const currentR = latestRRef.current;
     if (!currentR || !me.data) return;
@@ -195,6 +277,12 @@ function Parte() {
     autoSavingRef.current = true;
     setAutoSaveStatus("saving");
     try {
+      if ((typeof navigator !== "undefined" && !navigator.onLine) || isOfflineId) {
+        saveOfflineLocal(currentR, isAlreadyClosed, false);
+        setAutoSaveStatus("saved");
+        return;
+      }
+
       const payload = currentR as unknown as NonNullable<Json>;
       let res;
       if (isNew) {
@@ -235,8 +323,13 @@ function Parte() {
       }
       setAutoSaveStatus("saved");
     } catch (err) {
-      console.warn("Error en autoguardado:", err);
-      setAutoSaveStatus("idle");
+      if (isOfflineError(err)) {
+        saveOfflineLocal(currentR, isAlreadyClosed, false);
+        setAutoSaveStatus("saved");
+      } else {
+        console.warn("Error en autoguardado:", err);
+        setAutoSaveStatus("idle");
+      }
     } finally {
       autoSavingRef.current = false;
     }
@@ -301,11 +394,21 @@ function Parte() {
     }
     setSending(true);
     try {
+      if ((typeof navigator !== "undefined" && !navigator.onLine) || isOfflineId) {
+        saveOfflineLocal(r!, !!existing.data?.closed, true);
+        toast.info("Sin conexión: el envío del parte queda en cola y saldrá automáticamente al volver internet.");
+        return;
+      }
       const pdf = await buildReportPdf(r!, formattedReportNum ?? "", creatorName);
       const res = await sendFn({ data: { id, pdf } });
       toast.success(`Parte enviado a ${res.to.join(", ")}`);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "No se pudo enviar");
+      if (isOfflineError(e)) {
+        saveOfflineLocal(r!, !!existing.data?.closed, true);
+        toast.info("Sin conexión: el envío del parte queda en cola y saldrá automáticamente al volver internet.");
+      } else {
+        toast.error(e instanceof Error ? e.message : "No se pudo enviar");
+      }
     } finally { setSending(false); }
   }
 
@@ -338,8 +441,13 @@ function Parte() {
   async function saveDraft() {
     setSaving(true);
     try {
-      const payload = r as unknown as NonNullable<Json>;
       const isAlreadyClosed = !!existing.data?.closed;
+      if ((typeof navigator !== "undefined" && !navigator.onLine) || isOfflineId) {
+        saveOfflineLocal(r!, isAlreadyClosed, false);
+        toast.success("Guardado en modo offline. Se subirá automáticamente al tener conexión.");
+        return;
+      }
+      const payload = r as unknown as NonNullable<Json>;
       let res;
       if (isNew) {
         // Get the next configured report number for this worker
@@ -378,7 +486,12 @@ function Parte() {
       if (isNew) notifyFn({ data: { event: "new_report", id: res.data.id } }).catch(() => {});
       if (isNew) navigate({ to: "/parte/$id", params: { id: res.data.id }, replace: true });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error al guardar");
+      if (isOfflineError(e)) {
+        saveOfflineLocal(r!, !!existing.data?.closed, false);
+        toast.success("Guardado en modo offline. Se subirá automáticamente al tener conexión.");
+      } else {
+        toast.error(e instanceof Error ? e.message : "Error al guardar");
+      }
     } finally {
       setSaving(false);
     }
@@ -407,12 +520,18 @@ function Parte() {
   async function executeSaveAndClose(selectedTipo: "trabajo" | "taller") {
     setClosingConfirmOpen(false);
     setSaving(true);
+    const updatedReport: WorkReport = {
+      ...r!,
+      tipo: selectedTipo,
+    };
+    setR(updatedReport);
+
     try {
-      const updatedReport: WorkReport = {
-        ...r!,
-        tipo: selectedTipo,
-      };
-      setR(updatedReport);
+      if ((typeof navigator !== "undefined" && !navigator.onLine) || isOfflineId) {
+        saveOfflineLocal(updatedReport, true, true);
+        toast.success("Parte cerrado en modo offline. Se sincronizará y enviará automáticamente al tener conexión.");
+        return;
+      }
 
       const payload = updatedReport as unknown as NonNullable<Json>;
       let res;
@@ -464,7 +583,12 @@ function Parte() {
           const emailRes = await sendFn({ data: { id: savedId, pdf } });
           toast.success(`Parte enviado por correo a ${emailRes.to.join(", ")}`);
         } catch (mailErr) {
-          toast.error(mailErr instanceof Error ? `Parte cerrado, pero falló el envío: ${mailErr.message}` : "Parte cerrado, pero no se pudo enviar el correo");
+          if (isOfflineError(mailErr)) {
+            saveOfflineLocal(updatedReport, true, true);
+            toast.info("Parte cerrado. Sin conexión para enviar correo: se enviará automáticamente al volver internet.");
+          } else {
+            toast.error(mailErr instanceof Error ? `Parte cerrado, pero falló el envío: ${mailErr.message}` : "Parte cerrado, pero no se pudo enviar el correo");
+          }
         } finally {
           setSending(false);
         }
@@ -480,7 +604,12 @@ function Parte() {
         navigate({ to: "/parte/$id", params: { id: savedId }, replace: true });
       }
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error al guardar y cerrar");
+      if (isOfflineError(e)) {
+        saveOfflineLocal(updatedReport, true, true);
+        toast.success("Parte cerrado en modo offline. Se sincronizará y enviará automáticamente al tener conexión.");
+      } else {
+        toast.error(e instanceof Error ? e.message : "Error al guardar y cerrar");
+      }
     } finally {
       setSaving(false);
     }
@@ -490,6 +619,11 @@ function Parte() {
     if (!r || saving || sending) return;
     setSaving(true);
     try {
+      if ((typeof navigator !== "undefined" && !navigator.onLine) || isOfflineId) {
+        saveOfflineLocal(r, true, false);
+        toast.success("Parte cerrado en modo offline. Se subirá al recuperar conexión y podrás enviarlo cuando quieras.");
+        return;
+      }
       const payload = r as unknown as NonNullable<Json>;
       let res;
       if (isNew) {
@@ -534,7 +668,12 @@ function Parte() {
         `${r.tipo === "taller" ? "Parte de taller" : "Parte de trabajo"} cerrado. Puedes enviarlo por correo cuando quieras.`
       );
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Error al cerrar el parte");
+      if (isOfflineError(e)) {
+        saveOfflineLocal(r, true, false);
+        toast.success("Parte cerrado en modo offline. Se subirá al recuperar conexión y podrás enviarlo cuando quieras.");
+      } else {
+        toast.error(e instanceof Error ? e.message : "Error al cerrar el parte");
+      }
     } finally {
       setSaving(false);
     }

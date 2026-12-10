@@ -13,6 +13,7 @@ import { useEffect, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { supabase } from "@/integrations/supabase/client";
+import { clearCachedMe } from "@/lib/useRole";
 import { Toaster } from "@/components/ui/sonner";
 import { NewReportNotifier } from "@/components/NewReportNotifier";
 import { JobNotifier } from "@/components/JobNotifier";
@@ -21,6 +22,7 @@ import { PushRegistrar } from "@/components/PushRegistrar";
 import { IosInstallPrompt } from "@/components/IosInstallPrompt";
 import { AppUpdateNotifier } from "@/components/AppUpdateNotifier";
 import { ReportReminderNotifier } from "@/components/ReportReminderNotifier";
+import { OfflineSyncManager } from "@/components/OfflineSyncManager";
 
 function NotFoundComponent() {
   return (
@@ -157,8 +159,10 @@ function RootComponent() {
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
-      if (event === "SIGNED_OUT") queryClient.clear();
-      else queryClient.invalidateQueries();
+      if (event === "SIGNED_OUT") {
+        clearCachedMe();
+        queryClient.clear();
+      } else queryClient.invalidateQueries();
       router.invalidate();
     });
     return () => data.subscription.unsubscribe();
@@ -175,6 +179,7 @@ function RootComponent() {
       <IosInstallPrompt />
       <AppUpdateNotifier currentCssUrl={appCss} />
       <ReportReminderNotifier />
+      <OfflineSyncManager />
     </QueryClientProvider>
   );
 }
