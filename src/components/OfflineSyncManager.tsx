@@ -16,15 +16,31 @@ import {
   upsertOfflineReport,
 } from "@/lib/offline-reports";
 
+async function checkRealConnectivity(): Promise<boolean> {
+  if (typeof window === "undefined") return true;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 3500);
+  try {
+    const res = await fetch(`/manifest.json?_ping=${Date.now()}`, {
+      method: "GET",
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 export function OfflineSyncManager() {
   const qc = useQueryClient();
   const sendFn = useServerFn(sendReportEmail);
   const notifyFn = useServerFn(notifyEvent);
   const getNextNumFn = useServerFn(getNextReportNumberServer);
 
-  const [isOnline, setIsOnline] = useState<boolean>(() =>
-    typeof navigator !== "undefined" ? navigator.onLine : true
-  );
+  const [isOnline, setIsOnline] = useState<boolean>(true);
   const [pendingCount, setPendingCount] = useState<number>(0);
   const [syncing, setSyncing] = useState<boolean>(false);
   const syncingRef = useRef<boolean>(false);
@@ -35,11 +51,14 @@ export function OfflineSyncManager() {
   };
 
   const syncAll = async () => {
-    if (typeof navigator !== "undefined" && !navigator.onLine) return;
     if (syncingRef.current) return;
 
     const queue = getOfflineReports().filter((x) => x.pendingSync || x.pendingEmail);
     if (queue.length === 0) return;
+
+    const reachable = await checkRealConnectivity();
+    setIsOnline(reachable);
+    if (!reachable) return;
 
     syncingRef.current = true;
     setSyncing(true);
@@ -147,30 +166,33 @@ export function OfflineSyncManager() {
 
   useEffect(() => {
     refreshQueueCount();
-    void syncAll();
+    void checkRealConnectivity().then((ok) => {
+      setIsOnline(ok);
+      if (ok) void syncAll();
+    });
 
     const handleOnline = () => {
       setIsOnline(true);
       void syncAll();
     };
-    const handleOffline = () => {
-      setIsOnline(false);
+    const handleOffline = async () => {
+      // Comprobar con una petición real antes de marcar offline (navigator.onLine falla en algunos WebViews)
+      const ok = await checkRealConnectivity();
+      setIsOnline(ok);
     };
     const handleQueueUpdate = () => {
       refreshQueueCount();
-      if (navigator.onLine) {
-        void syncAll();
-      }
+      void syncAll();
     };
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
     window.addEventListener("gruper:offline-queue-updated", handleQueueUpdate);
 
-    const interval = window.setInterval(() => {
-      if (navigator.onLine) {
-        void syncAll();
-      }
+    const interval = window.setInterval(async () => {
+      const ok = await checkRealConnectivity();
+      setIsOnline(ok);
+      if (ok) void syncAll();
     }, 30_000);
 
     return () => {

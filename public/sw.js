@@ -24,7 +24,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   // Solo cachear peticiones del mismo origen y nunca cachear comprobaciones de versión ni APIs
   if (url.origin !== self.location.origin) return;
-  if (url.searchParams.has("_vcheck") || url.pathname.startsWith("/api/")) return;
+  if (url.searchParams.has("_vcheck") || url.searchParams.has("_ping") || url.pathname.startsWith("/api/")) return;
 
   // Assets estáticos con hash (/assets/, /_build/, /favicon.png, /manifest.json): Cache-first
   const isStaticAsset =

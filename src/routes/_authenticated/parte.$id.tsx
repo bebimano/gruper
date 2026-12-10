@@ -277,7 +277,7 @@ function Parte() {
     autoSavingRef.current = true;
     setAutoSaveStatus("saving");
     try {
-      if ((typeof navigator !== "undefined" && !navigator.onLine) || isOfflineId) {
+      if (isOfflineId) {
         saveOfflineLocal(currentR, isAlreadyClosed, false);
         setAutoSaveStatus("saved");
         return;
@@ -394,7 +394,7 @@ function Parte() {
     }
     setSending(true);
     try {
-      if ((typeof navigator !== "undefined" && !navigator.onLine) || isOfflineId) {
+      if (isOfflineId) {
         saveOfflineLocal(r!, !!existing.data?.closed, true);
         toast.info("Sin conexión: el envío del parte queda en cola y saldrá automáticamente al volver internet.");
         return;
@@ -442,7 +442,7 @@ function Parte() {
     setSaving(true);
     try {
       const isAlreadyClosed = !!existing.data?.closed;
-      if ((typeof navigator !== "undefined" && !navigator.onLine) || isOfflineId) {
+      if (isOfflineId) {
         saveOfflineLocal(r!, isAlreadyClosed, false);
         toast.success("Guardado en modo offline. Se subirá automáticamente al tener conexión.");
         return;
@@ -527,7 +527,7 @@ function Parte() {
     setR(updatedReport);
 
     try {
-      if ((typeof navigator !== "undefined" && !navigator.onLine) || isOfflineId) {
+      if (isOfflineId) {
         saveOfflineLocal(updatedReport, true, true);
         toast.success("Parte cerrado en modo offline. Se sincronizará y enviará automáticamente al tener conexión.");
         return;
@@ -619,7 +619,7 @@ function Parte() {
     if (!r || saving || sending) return;
     setSaving(true);
     try {
-      if ((typeof navigator !== "undefined" && !navigator.onLine) || isOfflineId) {
+      if (isOfflineId) {
         saveOfflineLocal(r, true, false);
         toast.success("Parte cerrado en modo offline. Se subirá al recuperar conexión y podrás enviarlo cuando quieras.");
         return;

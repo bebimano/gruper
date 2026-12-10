@@ -108,9 +108,6 @@ function Partes() {
       };
 
       try {
-        if (typeof navigator !== "undefined" && !navigator.onLine) {
-          return mergeOffline(getCachedReportsList() as RawReport[]);
-        }
         let q = supabase
           .from("work_reports")
           .select("id, number, user_number, data, created_at, user_id, closed")

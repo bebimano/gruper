@@ -19,11 +19,11 @@ export interface OfflineReportItem {
 }
 
 export function isOfflineError(err: unknown): boolean {
-  if (typeof navigator !== "undefined" && !navigator.onLine) return true;
   const msg = err instanceof Error ? err.message : String(err ?? "");
-  return /failed to fetch|networkerror|load failed|network request failed|fetch|timeout|offline/i.test(
-    msg
-  );
+  if (/failed to fetch|networkerror|load failed|network request failed|timeout|offline|err_internet_disconnected|err_network_changed/i.test(msg)) {
+    return true;
+  }
+  return false;
 }
 
 function notifyQueueChange() {
