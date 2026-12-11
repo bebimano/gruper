@@ -209,9 +209,17 @@ function Parte() {
   const { vehicles } = useVehicles();
   // Load all client equipment to filter by selected client
   const allEquipment = useClientEquipment();
-  const clientEquipment = (allEquipment.data ?? []).filter(
-    (eq) => eq.client_name.trim().toLowerCase() === r?.cliente?.trim().toLowerCase(),
+  const normalizedClient = (r?.cliente ?? "").trim().toLowerCase();
+  const exactEquipment = (allEquipment.data ?? []).filter(
+    (eq) => eq.client_name.trim().toLowerCase() === normalizedClient,
   );
+  const clientEquipment =
+    exactEquipment.length > 0 || normalizedClient.length < 3
+      ? exactEquipment
+      : (allEquipment.data ?? []).filter((eq) => {
+          const eqName = eq.client_name.trim().toLowerCase();
+          return eqName.includes(normalizedClient) || normalizedClient.includes(eqName);
+        });
   const clientCompFolder = useQuery({
     queryKey: ["client-components-folder", r?.cliente?.trim().toLowerCase() ?? ""],
     enabled: !!r?.cliente?.trim(),

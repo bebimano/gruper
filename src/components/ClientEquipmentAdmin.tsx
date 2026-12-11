@@ -44,14 +44,14 @@ export function useClientEquipment(clientName?: string) {
       let q = supabase
         .from("client_equipment")
         .select("id, client_name, direccion, poblacion, tipo_maquina, modelo, num_serie")
-        .not("client_name", "like", "__%")
-        .not("client_name", "like", "AVERIA_%")
         .order("client_name")
         .order("tipo_maquina");
       if (clientName) q = (q as any).eq("client_name", clientName);
       const { data, error } = await q;
       if (error) throw error;
-      return (data ?? []) as ClientEquipmentRow[];
+      return ((data ?? []) as ClientEquipmentRow[]).filter(
+        (r) => !r.client_name.startsWith("__") && !r.client_name.startsWith("AVERIA_")
+      );
     },
   });
 }
