@@ -1460,8 +1460,17 @@ export const saveClientComponentsConfigServer = createServerFn({ method: "POST" 
             id: z.string().min(1),
             name: z.string(),
             keywords: z.array(z.string()),
+            fields: z.array(z.string()),
             autoSave: z.boolean(),
             enabled: z.boolean(),
+          })
+        ),
+        customVariables: z.array(
+          z.object({
+            id: z.string().min(1),
+            label: z.string().min(1),
+            unit: z.string().optional(),
+            builtIn: z.boolean().optional(),
           })
         ),
         applyToAllClients: z.boolean(),
@@ -1575,6 +1584,7 @@ export const saveClientComponentsFolderServer = createServerFn({ method: "POST" 
             serialNumber: z.string(),
             workHours: z.string().optional(),
             ownership: z.string().optional(),
+            variables: z.record(z.string()).optional(),
             lastAction: z.string().optional(),
             lastReportId: z.string().optional(),
             updatedAt: z.string(),
@@ -1652,6 +1662,7 @@ export const syncReportClientComponentsServer = createServerFn({ method: "POST" 
       isClientComponentsEnabledForClient,
       matchComponentTypeForText,
       extractComponentDetailsFromLine,
+      getAllComponentVariables,
     } = await import("./client-components");
     type SavedItem = import("./client-components").ClientSavedComponent;
 
@@ -1691,6 +1702,7 @@ export const syncReportClientComponentsServer = createServerFn({ method: "POST" 
 
     let changes = 0;
     const nowIso = new Date().toISOString();
+    const allVars = getAllComponentVariables(config.customVariables);
 
     for (const line of data.trabajos) {
       const matchedType = matchComponentTypeForText(line.descripcion, autoSaveTypes);
@@ -1698,6 +1710,7 @@ export const syncReportClientComponentsServer = createServerFn({ method: "POST" 
       const extracted = extractComponentDetailsFromLine(
         line.descripcion,
         matchedType,
+        allVars,
         data.reportId
       );
       if (!extracted) continue;
@@ -1715,6 +1728,10 @@ export const syncReportClientComponentsServer = createServerFn({ method: "POST" 
           componentName: extracted.componentName,
           workHours: extracted.workHours || items[existingIdx].workHours,
           ownership: extracted.ownership || items[existingIdx].ownership,
+          variables: {
+            ...(items[existingIdx].variables ?? {}),
+            ...(extracted.variables ?? {}),
+          },
           lastAction: extracted.lastAction,
           lastReportId: extracted.lastReportId || items[existingIdx].lastReportId,
           updatedAt: nowIso,

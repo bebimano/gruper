@@ -10,6 +10,7 @@ import {
   Loader2,
   Clock,
   Cpu,
+  Sliders,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import {
   saveClientComponentsFolderServer,
 } from "@/lib/reports.functions";
 import {
+  getAllComponentVariables,
   isClientComponentsEnabledForClient,
   normalizeClientKey,
   type ClientComponentsConfig,
@@ -46,6 +48,8 @@ export function ClientComponentsAdmin() {
 
   const [draft, setDraft] = useState<ClientComponentsConfig | null>(null);
   const [keywordsText, setKeywordsText] = useState<Record<string, string>>({});
+  const [newVarLabel, setNewVarLabel] = useState("");
+  const [newVarUnit, setNewVarUnit] = useState("");
   const [saving, setSaving] = useState(false);
   const [selectedClient, setSelectedClient] = useState<string>("");
 
@@ -74,6 +78,7 @@ export function ClientComponentsAdmin() {
   });
 
   const activeConfig = draft ?? serverConfig;
+  const allVariables = getAllComponentVariables(activeConfig?.customVariables ?? []);
 
   const updateType = (id: string, patch: Partial<ComponentTypeDef>) => {
     if (!activeConfig) return;
@@ -83,6 +88,17 @@ export function ClientComponentsAdmin() {
     });
   };
 
+  const toggleTypeField = (typeId: string, varId: string) => {
+    if (!activeConfig) return;
+    const t = activeConfig.types.find((x) => x.id === typeId);
+    if (!t) return;
+    const currentFields = t.fields ?? [];
+    const nextFields = currentFields.includes(varId)
+      ? currentFields.filter((f) => f !== varId)
+      : [...currentFields, varId];
+    updateType(typeId, { fields: nextFields });
+  };
+
   const addType = () => {
     if (!activeConfig) return;
     const newId = `comp-${Date.now()}`;
@@ -90,6 +106,7 @@ export function ClientComponentsAdmin() {
       id: newId,
       name: "",
       keywords: [""],
+      fields: ["numero_serie", "horas_trabajo", "propiedad"],
       autoSave: true,
       enabled: true,
     };
@@ -105,6 +122,48 @@ export function ClientComponentsAdmin() {
     setDraft({
       ...activeConfig,
       types: activeConfig.types.filter((t) => t.id !== id),
+    });
+  };
+
+  const handleAddCustomVariable = () => {
+    if (!activeConfig) return;
+    const label = newVarLabel.trim();
+    if (!label) {
+      toast.error("Escribe el nombre de la variable");
+      return;
+    }
+    const id =
+      "var_" +
+      label
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_|_$/g, "") +
+      "_" +
+      Date.now().toString().slice(-4);
+
+    setDraft({
+      ...activeConfig,
+      customVariables: [
+        ...(activeConfig.customVariables ?? []),
+        { id, label, unit: newVarUnit.trim() || undefined, builtIn: false },
+      ],
+    });
+    setNewVarLabel("");
+    setNewVarUnit("");
+    toast.success(`Variable "${label}" creada. Ya puedes activarla en cada componente.`);
+  };
+
+  const handleRemoveCustomVariable = (varId: string) => {
+    if (!activeConfig) return;
+    setDraft({
+      ...activeConfig,
+      customVariables: (activeConfig.customVariables ?? []).filter((v) => v.id !== varId),
+      types: activeConfig.types.map((t) => ({
+        ...t,
+        fields: (t.fields ?? []).filter((f) => f !== varId),
+      })),
     });
   };
 
@@ -138,6 +197,7 @@ export function ClientComponentsAdmin() {
         ...t,
         name: t.name.trim() || `Componente ${idx + 1}`,
         keywords: kwList,
+        fields: t.fields ?? [],
       };
     });
 
@@ -146,6 +206,7 @@ export function ClientComponentsAdmin() {
       await saveConfig({
         data: {
           types: cleanedTypes,
+          customVariables: activeConfig.customVariables ?? [],
           applyToAllClients: activeConfig.applyToAllClients,
           enabledClients: activeConfig.enabledClients,
           disabledClients: activeConfig.disabledClients,
@@ -186,10 +247,84 @@ export function ClientComponentsAdmin() {
   }
 
   const savedItems: ClientSavedComponent[] = folderQuery.data?.items ?? [];
+  const varLabelMap = new Map(allVariables.map((v) => [v.id, v.label]));
 
   return (
     <div className="space-y-5">
-      {/* 1. Tipos de componentes y autoguardado */}
+      {/* 1. Crear nuevas variables personalizadas */}
+      <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-3.5">
+        <div className="border-b border-border/60 pb-3">
+          <h3 className="font-bold text-base flex items-center gap-2 text-foreground">
+            <Sliders className="h-4 w-4 text-primary" />
+            Variables disponibles (datos a guardar)
+          </h3>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Además de las variables incluidas, puedes crear tus propias variables y elegir cuáles guardar en cada componente.
+          </p>
+        </div>
+
+        <div className="flex flex-col sm:flex-row gap-2">
+          <Input
+            placeholder="Nueva variable (ej. Caudal, Temperatura, Presión…)"
+            value={newVarLabel}
+            onChange={(e) => setNewVarLabel(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleAddCustomVariable();
+              }
+            }}
+            className="flex-1 bg-background"
+          />
+          <Input
+            placeholder="Unidad (opc., ej. bar, L/min, A)"
+            value={newVarUnit}
+            onChange={(e) => setNewVarUnit(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                handleAddCustomVariable();
+              }
+            }}
+            className="sm:w-44 bg-background"
+          />
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleAddCustomVariable}
+            className="rounded-xl h-9 px-3.5 text-xs font-semibold gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90 shrink-0 cursor-pointer"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Crear variable</span>
+          </Button>
+        </div>
+
+        {(activeConfig.customVariables ?? []).length > 0 && (
+          <div className="flex flex-wrap gap-1.5 pt-1">
+            {(activeConfig.customVariables ?? []).map((v) => (
+              <span
+                key={v.id}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
+              >
+                <span>
+                  {v.label}
+                  {v.unit ? ` (${v.unit})` : ""}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveCustomVariable(v.id)}
+                  aria-label={`Eliminar variable ${v.label}`}
+                  className="hover:text-destructive cursor-pointer"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 2. Tipos de componentes y variables a guardar */}
       <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
           <div>
@@ -198,7 +333,7 @@ export function ClientComponentsAdmin() {
               Componentes con carpeta por cliente
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Define qué componentes (Concentradores de Oxígeno, Bomba de Recirculación, Generador de Ozono, Venturi…) se guardan automáticamente en la carpeta del cliente al hacer un parte.
+              Define qué componentes (Concentradores de Oxígeno, Bomba de Recirculación, Generador de Ozono, Venturi…) se guardan automáticamente y qué variables guarda cada uno.
             </p>
           </div>
           <Button
@@ -283,12 +418,37 @@ export function ClientComponentsAdmin() {
                   />
                 </label>
               </div>
+
+              <div className="space-y-1.5 pt-1">
+                <span className="text-xs font-semibold text-muted-foreground block">
+                  Opciones / variables a guardar para este componente:
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {allVariables.map((v) => {
+                    const active = (t.fields ?? []).includes(v.id);
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => toggleTypeField(t.id, v.id)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                          active
+                            ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                            : "bg-background text-muted-foreground border-border hover:border-primary/50 hover:text-foreground"
+                        }`}
+                      >
+                        {v.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           ))}
         </div>
       </div>
 
-      {/* 2. Activar por cliente */}
+      {/* 3. Activar por cliente */}
       <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-3">
           <div>
@@ -365,7 +525,7 @@ export function ClientComponentsAdmin() {
         </div>
       </div>
 
-      {/* 3. Carpeta guardada por cliente */}
+      {/* 4. Carpeta guardada por cliente */}
       <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/60 pb-3">
           <div>
@@ -374,7 +534,7 @@ export function ClientComponentsAdmin() {
               Carpeta de componentes guardados por cliente
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Números de serie, horas de trabajo e historial guardado automáticamente para cada cliente.
+              Números de serie, horas de trabajo, pureza, presiones, consumos y variables guardadas para cada cliente.
             </p>
           </div>
           {clientList.length > 0 && (
@@ -400,56 +560,74 @@ export function ClientComponentsAdmin() {
           </p>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            {savedItems.map((item) => (
-              <div
-                key={item.id}
-                className="rounded-xl border border-border/80 bg-background p-3.5 space-y-2 shadow-2xs"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <Badge variant="outline" className="text-[10px] font-bold bg-primary/10 text-primary border-primary/25">
-                      {item.componentName}
-                    </Badge>
-                    <p className="font-mono font-bold text-sm text-foreground mt-1">
-                      N/S: {item.serialNumber}
-                    </p>
+            {savedItems.map((item) => {
+              const extraVars = Object.entries(item.variables ?? {}).filter(
+                ([k]) => k !== "numero_serie" && k !== "horas_trabajo" && k !== "propiedad"
+              );
+              return (
+                <div
+                  key={item.id}
+                  className="rounded-xl border border-border/80 bg-background p-3.5 space-y-2 shadow-2xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <Badge variant="outline" className="text-[10px] font-bold bg-primary/10 text-primary border-primary/25">
+                        {item.componentName}
+                      </Badge>
+                      <p className="font-mono font-bold text-sm text-foreground mt-1">
+                        N/S: {item.serialNumber}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => handleDeleteSavedItem(item.id)}
+                      aria-label="Eliminar componente guardado"
+                      className="h-7 w-7 text-muted-foreground hover:text-destructive cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
                   </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => handleDeleteSavedItem(item.id)}
-                    aria-label="Eliminar componente guardado"
-                    className="h-7 w-7 text-muted-foreground hover:text-destructive cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
 
-                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  {item.workHours && (
-                    <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3 w-3 text-primary" />
-                      {item.workHours}
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    {item.workHours && (
+                      <span className="inline-flex items-center gap-1">
+                        <Clock className="h-3 w-3 text-primary" />
+                        {item.workHours}
+                      </span>
+                    )}
+                    {item.ownership && (
+                      <Badge variant="outline" className="text-[10px]">
+                        {item.ownership}
+                      </Badge>
+                    )}
+                    <span>
+                      Actualizado: {new Date(item.updatedAt).toLocaleDateString("es-ES")}
                     </span>
-                  )}
-                  {item.ownership && (
-                    <Badge variant="outline" className="text-[10px]">
-                      {item.ownership}
-                    </Badge>
-                  )}
-                  <span>
-                    Actualizado: {new Date(item.updatedAt).toLocaleDateString("es-ES")}
-                  </span>
-                </div>
+                  </div>
 
-                {item.lastAction && (
-                  <p className="text-[11px] text-muted-foreground line-clamp-2 border-t border-border/50 pt-1.5">
-                    {item.lastAction}
-                  </p>
-                )}
-              </div>
-            ))}
+                  {extraVars.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {extraVars.map(([k, val]) => (
+                        <span
+                          key={k}
+                          className="rounded-md bg-muted/60 border border-border/60 px-2 py-0.5 text-[11px] text-foreground"
+                        >
+                          <strong>{varLabelMap.get(k) || k}:</strong> {val}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  {item.lastAction && (
+                    <p className="text-[11px] text-muted-foreground line-clamp-2 border-t border-border/50 pt-1.5">
+                      {item.lastAction}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

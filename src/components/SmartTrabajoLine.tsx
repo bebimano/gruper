@@ -129,8 +129,16 @@ export function SmartTrabajoLine({
                     onClick={() =>
                       setFields((p) => ({
                         ...p,
-                        serial_new: sc.serialNumber !== "Sin N/S" ? sc.serialNumber : p.serial_new,
-                        work_hours: sc.workHours || p.work_hours,
+                        serial_new:
+                          sc.serialNumber !== "Sin N/S"
+                            ? sc.serialNumber
+                            : sc.variables?.numero_serie || p.serial_new,
+                        work_hours: sc.workHours || sc.variables?.horas_trabajo || p.work_hours,
+                        pureza: sc.variables?.pureza || p.pureza,
+                        presion_entrada_venturi:
+                          sc.variables?.presion_entrada_venturi || p.presion_entrada_venturi,
+                        presion_salida_venturi:
+                          sc.variables?.presion_salida_venturi || p.presion_salida_venturi,
                         ownership:
                           sc.ownership === "Gruper" || sc.ownership === "Cliente"
                             ? sc.ownership
