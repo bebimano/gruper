@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 export function useReportContacts() {
   return useQuery({
     queryKey: ["report-contacts"],
+    staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       const { data, error } = await supabase.from("report_contacts").select("id, name, email").order("name");
       if (error) throw error;

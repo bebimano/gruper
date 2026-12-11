@@ -1764,3 +1764,72 @@ export const syncReportClientComponentsServer = createServerFn({ method: "POST" 
 
     return { saved: changes };
   });
+
+/**
+ * Devuelve el listado ligero de partes de trabajo (sin fotos base64 ni firma completa)
+ * para que la pantalla /partes cargue en milisegundos incluso con cientos de partes.
+ */
+export const listWorkReportsSummaryServer = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const uid = context.userId;
+
+    const [{ data: roleRow }, { data: profile }] = await Promise.all([
+      supabaseAdmin
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", uid)
+        .eq("role", "admin")
+        .maybeSingle(),
+      supabaseAdmin
+        .from("profiles")
+        .select("can_work_reports, can_view_all_reports")
+        .eq("id", uid)
+        .maybeSingle(),
+    ]);
+
+    const isAdmin = !!roleRow;
+    const canViewAll = isAdmin || !!(profile as any)?.can_view_all_reports;
+    const canReports = isAdmin || !!(profile as any)?.can_work_reports;
+    if (!canReports) return [];
+
+    let q = supabaseAdmin
+      .from("work_reports")
+      .select("id, number, user_number, data, created_at, user_id, closed")
+      .order("created_at", { ascending: false });
+
+    if (!canViewAll) {
+      q = q.eq("user_id", uid);
+    }
+
+    const { data, error } = await q;
+    if (error) throw error;
+
+    return (data ?? []).map((r) => {
+      const d = (r.data as any) || {};
+      return {
+        id: r.id as string,
+        number: r.number as number,
+        user_number: r.user_number as number | null,
+        created_at: r.created_at as string,
+        user_id: r.user_id as string,
+        closed: !!r.closed,
+        data: {
+          tipo: d.tipo,
+          cliente: d.cliente ?? "",
+          tecnico: d.tecnico ?? "",
+          tecnico2: d.tecnico2 ?? "",
+          vehiculo: d.vehiculo ?? "",
+          codigoMaquina: d.codigoMaquina ?? "",
+          numSerie: d.numSerie ?? "",
+          maquinas: Array.isArray(d.maquinas) ? d.maquinas : [],
+          dias: Array.isArray(d.dias) ? d.dias : [],
+          dias2: Array.isArray(d.dias2) ? d.dias2 : [],
+          trabajos: Array.isArray(d.trabajos) ? d.trabajos : [],
+          fotos: [],
+          firma: d.firma ? "1" : "",
+        },
+      };
+    });
+  });

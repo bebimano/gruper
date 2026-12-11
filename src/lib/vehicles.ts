@@ -69,6 +69,7 @@ export function useVehicles() {
 
   const query = useQuery({
     queryKey: ["company-vehicles"],
+    staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       const localList = getLocalVehicles();
 

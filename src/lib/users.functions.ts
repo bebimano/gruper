@@ -234,6 +234,64 @@ export const getMyExtraPermissions = createServerFn({ method: "GET" })
   });
 
 /**
+ * Devuelve en una sola llamada todo el perfil y permisos del usuario autenticado (evita 6 peticiones paralelas).
+ */
+export const getMySessionProfileServer = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const uid = context.userId;
+
+    const [{ data: roleRows }, { data: profile }, { data: permRows }] = await Promise.all([
+      supabaseAdmin.from("user_roles").select("role").eq("user_id", uid),
+      supabaseAdmin.from("profiles").select("*").eq("id", uid).maybeSingle(),
+      supabaseAdmin
+        .from("client_equipment")
+        .select("client_name, num_serie")
+        .in("client_name", [
+          `__PERM_STOCK__${uid}`,
+          `__PERM_CLIENTS__${uid}`,
+          `__PERM_MACHINE_HISTORY__${uid}`,
+          `__AVERIA_ACCESS__${uid}`,
+          `__JOB_CREATOR__${uid}`,
+        ]),
+    ]);
+
+    const p = profile as any;
+    const isAdmin = !!roleRows?.some((r) => r.role === "admin");
+
+    let canStock = isAdmin;
+    let canCreateClients = isAdmin;
+    let canMachineHistory = isAdmin;
+    let canAveriasPerm = false;
+    let canCreateJobsPerm = false;
+
+    for (const r of permRows ?? []) {
+      const name = String((r as any).client_name || "");
+      const enabled = String((r as any).num_serie || "") === "true";
+      if (name.startsWith("__PERM_STOCK__")) canStock = isAdmin || enabled;
+      else if (name.startsWith("__PERM_CLIENTS__")) canCreateClients = isAdmin || enabled;
+      else if (name.startsWith("__PERM_MACHINE_HISTORY__")) canMachineHistory = isAdmin || enabled;
+      else if (name.startsWith("__AVERIA_ACCESS__")) canAveriasPerm = enabled;
+      else if (name.startsWith("__JOB_CREATOR__")) canCreateJobsPerm = enabled;
+    }
+
+    return {
+      id: uid,
+      username: p?.username ?? "",
+      isAdmin,
+      canReports: isAdmin || !!p?.can_work_reports,
+      canRequestEdit: !!p?.can_request_edit,
+      canViewAllReports: isAdmin || !!p?.can_view_all_reports,
+      canAverias: isAdmin || canAveriasPerm || !!p?.can_averias,
+      canCreateJobs: isAdmin || canCreateJobsPerm || !!p?.can_create_jobs,
+      canStock,
+      canCreateClients,
+      canMachineHistory,
+    };
+  });
+
+/**
  * Admin: Lee los permisos extra (stock y creación de clientes) de todos los usuarios.
  */
 export const getAdminExtraPermissions = createServerFn({ method: "GET" })

@@ -19,6 +19,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/useRole";
 import { normalizeReport } from "@/lib/work-report";
 import { useWorkerInitials, formatReportNumber } from "@/lib/worker-initials";
+import { useServerFn } from "@tanstack/react-start";
+import { listWorkReportsSummaryServer } from "@/lib/reports.functions";
 import {
   cacheReportsList,
   getCachedReportsList,
@@ -81,6 +83,7 @@ function Partes() {
   const [collapsedFolders, setCollapsedFolders] = useState<Record<string, boolean>>({});
 
   const canViewAll = !!(me.data?.isAdmin || me.data?.canViewAllReports);
+  const fetchReportsSummary = useServerFn(listWorkReportsSummaryServer);
 
   const reports = useQuery({
     queryKey: ["work-reports", me.data?.id, canViewAll],
@@ -108,18 +111,7 @@ function Partes() {
       };
 
       try {
-        let q = supabase
-          .from("work_reports")
-          .select("id, number, user_number, data, created_at, user_id, closed")
-          .order("created_at", { ascending: false });
-
-        if (!canViewAll && me.data?.id) {
-          q = q.eq("user_id", me.data.id);
-        }
-
-        const { data, error } = await q;
-        if (error) throw error;
-        const list = (data ?? []) as RawReport[];
+        const list = (await fetchReportsSummary()) as RawReport[];
         cacheReportsList(list);
         return mergeOffline(list);
       } catch (err) {

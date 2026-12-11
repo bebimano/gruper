@@ -39,19 +39,19 @@ export type ClientEquipmentRow = {
 export function useClientEquipment(clientName?: string) {
   return useQuery({
     queryKey: ["client-equipment", clientName ?? "__all__"],
+    staleTime: 5 * 60 * 1000,
     queryFn: async () => {
       let q = supabase
         .from("client_equipment")
         .select("id, client_name, direccion, poblacion, tipo_maquina, modelo, num_serie")
+        .not("client_name", "like", "__%")
+        .not("client_name", "like", "AVERIA_%")
         .order("client_name")
         .order("tipo_maquina");
       if (clientName) q = (q as any).eq("client_name", clientName);
       const { data, error } = await q;
       if (error) throw error;
-      const list = ((data ?? []) as ClientEquipmentRow[]).filter(
-        (r) => !r.client_name.startsWith("__") && !r.client_name.startsWith("AVERIA_")
-      );
-      return list;
+      return (data ?? []) as ClientEquipmentRow[];
     },
   });
 }
