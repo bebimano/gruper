@@ -44,7 +44,15 @@ function Login() {
     setLoading(true);
     const { error } = await supabase.auth.signInWithPassword({ email: usernameToEmail(username), password });
     setLoading(false);
-    if (error) { setError("Usuario o contraseña incorrectos"); return; }
+    if (error) {
+      const msg = error.message || "";
+      if (/invalid login|invalid credentials/i.test(msg)) {
+        setError("Usuario o contraseña incorrectos");
+      } else {
+        setError(`No se pudo iniciar sesión (${msg || "error de conexión con el servidor"}).`);
+      }
+      return;
+    }
     navigate({ to: "/maquinas" });
   }
 
