@@ -71,6 +71,20 @@
       "when": 1796373290672,
       "tag": "0009_machine_telemetry_permissions",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796981348977,
+      "tag": "0010_speed_up_reports_and_material_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796981462977,
+      "tag": "0011_store_lightweight_report_summaries",
+      "breakpoints": true
     }
   ]
 }

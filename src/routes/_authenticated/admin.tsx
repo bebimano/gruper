@@ -521,6 +521,11 @@ function ClientsAdmin({ myId }: { myId: string }) {
       const allowedAverias = new Set(allowedAveriasList ?? []);
       const notifyRecipients = new Set(notifyRecipientsList ?? []);
       const jobCreators = new Set(jobCreatorsList ?? []);
+      const perms = extraPerms as {
+        stockMap?: Record<string, boolean>;
+        clientsMap?: Record<string, boolean>;
+        machineHistoryMap?: Record<string, boolean>;
+      };
       const roleMap = new Map((roles ?? []).map((r) => [r.user_id, r.role]));
       const userTypeMap = new Map<string, "worker" | "client">();
       for (const r of userTypeRows ?? []) {
@@ -544,9 +549,9 @@ function ClientsAdmin({ myId }: { myId: string }) {
           can_averias: !!item.can_averias || allowedAverias.has(item.id),
           can_create_jobs: isAdminUser || !!item.can_create_jobs || jobCreators.has(item.id),
           receives_averia_alerts: isAdminUser || notifyRecipients.has(item.id),
-          can_stock: isAdminUser || !!extraPerms.stockMap?.[item.id],
-          can_create_clients: isAdminUser || !!extraPerms.clientsMap?.[item.id],
-          can_machine_history: isAdminUser || !!extraPerms.machineHistoryMap?.[item.id],
+          can_stock: isAdminUser || !!perms.stockMap?.[String(item.id)],
+          can_create_clients: isAdminUser || !!perms.clientsMap?.[String(item.id)],
+          can_machine_history: isAdminUser || !!perms.machineHistoryMap?.[String(item.id)],
           role: (roleMap.get(item.id) as "admin" | "client") ?? "client",
           isAdmin: isAdminUser,
           machineIds: new Set((access ?? []).filter((a) => a.user_id === item.id).map((a) => a.machine_id)),

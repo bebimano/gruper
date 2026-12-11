@@ -396,6 +396,16 @@ function Parte() {
     };
   }, [id, isNew, saving, sending, closingConfirmOpen, existing.data?.closed, me.data]);
 
+  if (existing.isError && !r) {
+    return (
+      <main className="flex min-h-screen flex-col items-center justify-center gap-3 px-6 text-center">
+        <p className="font-medium">No se ha podido abrir el parte</p>
+        <p className="text-sm text-muted-foreground">Comprueba tu conexión y vuelve a intentarlo.</p>
+        <Button type="button" variant="outline" onClick={() => void existing.refetch()}>Reintentar</Button>
+      </main>
+    );
+  }
+
   if (!r) return <p className="p-8 text-center text-muted-foreground">{existing.isFetched && !existing.data ? "Parte no encontrado" : "Cargando…"}</p>;
 
   const closed = !!existing.data?.closed;

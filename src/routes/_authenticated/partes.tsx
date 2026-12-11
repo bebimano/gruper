@@ -15,7 +15,6 @@ import {
   Users,
   Wrench,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/useRole";
 import { normalizeReport } from "@/lib/work-report";
 import { useWorkerInitials, formatReportNumber } from "@/lib/worker-initials";
@@ -76,7 +75,7 @@ interface WorkerGroup {
 
 function Partes() {
   const me = useMe();
-  const { getInitials } = useWorkerInitials();
+  const { getInitials, workerList } = useWorkerInitials();
   const [search, setSearch] = useState("");
   const [selectedWorkerFilter, setSelectedWorkerFilter] = useState<string>("all");
   const [viewMode, setViewMode] = useState<"client" | "worker">("client");
@@ -123,17 +122,14 @@ function Partes() {
     },
   });
 
-  const names = useQuery({
-    queryKey: ["profile-names"],
-    queryFn: async () => {
-      const { data } = await supabase.from("profiles").select("id, username");
-      return new Map((data ?? []).map((p) => [p.id, p.username]));
-    },
-  });
+  const profileNames = useMemo(
+    () => new Map(workerList.map((profile) => [profile.id, profile.username])),
+    [workerList],
+  );
 
   const getWorkerName = (userId: string) => {
     return (
-      names.data?.get(userId) ??
+      profileNames.get(userId) ??
       (userId === me.data?.id ? me.data?.username ?? "" : "Compañero")
     );
   };
@@ -157,7 +153,7 @@ function Partes() {
     return Array.from(set.entries())
       .map(([id, name]) => ({ id, name }))
       .sort((a, b) => a.name.localeCompare(b.name, "es-ES"));
-  }, [reports.data, names.data, me.data]);
+  }, [reports.data, profileNames, me.data]);
 
   // Filtered raw reports
   const filteredReports = useMemo(() => {
@@ -194,7 +190,7 @@ function Partes() {
 
       return true;
     });
-  }, [reports.data, search, selectedWorkerFilter, names.data, me.data]);
+  }, [reports.data, search, selectedWorkerFilter, profileNames, me.data]);
 
   // Group by client -> inside grouped by worker
   const clientGroups = useMemo<ClientGroup[]>(() => {
@@ -231,7 +227,7 @@ function Partes() {
         return { client, items, byWorker };
       })
       .sort((a, b) => a.client.localeCompare(b.client, "es-ES"));
-  }, [filteredReports, names.data, me.data]);
+  }, [filteredReports, profileNames, me.data]);
 
   // Group by worker -> inside grouped by client
   const workerGroups = useMemo<WorkerGroup[]>(() => {
@@ -268,7 +264,7 @@ function Partes() {
         };
       })
       .sort((a, b) => a.workerName.localeCompare(b.workerName, "es-ES"));
-  }, [filteredReports, names.data, me.data]);
+  }, [filteredReports, profileNames, me.data]);
 
   const totalReportsCount = useMemo(() => {
     return (reports.data ?? []).length;
@@ -444,6 +440,26 @@ function Partes() {
               {w.name}
             </button>
           ))}
+        </div>
+      )}
+
+      {reports.isPending && (
+        <div className="mt-8 rounded-xl border border-border bg-card p-8 text-center" role="status">
+          <span className="mx-auto block h-6 w-6 animate-spin rounded-full border-2 border-primary/25 border-t-primary" />
+          <p className="mt-3 text-sm font-medium">Cargando partes…</p>
+          <p className="mt-1 text-xs text-muted-foreground">Estamos recuperando tus partes guardados.</p>
+        </div>
+      )}
+
+      {reports.isError && (
+        <div className="mt-8 rounded-xl border border-destructive/30 bg-card p-8 text-center" role="alert">
+          <p className="text-sm font-medium">No se han podido cargar los partes</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Comprueba tu conexión y vuelve a intentarlo. Tus partes guardados no se han eliminado.
+          </p>
+          <Button type="button" variant="outline" className="mt-4" onClick={() => void reports.refetch()}>
+            Reintentar
+          </Button>
         </div>
       )}
 

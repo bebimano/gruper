@@ -522,6 +522,9 @@ export type Database = {
           edit_used: boolean
           id: string
           number: number
+          summary_cliente: string | null
+          summary_tecnico: string | null
+          summary_tipo: string | null
           updated_at: string
           user_id: string
           user_number: number | null
@@ -535,6 +538,9 @@ export type Database = {
           edit_used?: boolean
           id?: string
           number?: number
+          summary_cliente?: never
+          summary_tecnico?: never
+          summary_tipo?: never
           updated_at?: string
           user_id?: string
           user_number?: number | null
@@ -547,6 +553,9 @@ export type Database = {
           edit_used?: boolean
           id?: string
           number?: number
+          summary_cliente?: never
+          summary_tecnico?: never
+          summary_tipo?: never
           updated_at?: string
           user_id?: string
           user_number?: number | null
@@ -579,6 +588,8 @@ export type Database = {
         Args: { _id: string; _note: string; _status: string }
         Returns: undefined
       }
+      show_limit: { Args: Record<PropertyKey, never>; Returns: number }
+      show_trgm: { Args: { "": string }; Returns: string[] }
     }
     Enums: {
       app_role: "admin" | "client"

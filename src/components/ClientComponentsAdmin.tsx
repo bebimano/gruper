@@ -67,7 +67,7 @@ export function ClientComponentsAdmin() {
   const clientList = (contacts.data ?? []).map((c) => c.name).filter(Boolean);
   useEffect(() => {
     if (!selectedClient && clientList.length > 0) {
-      setSelectedClient(clientList[0]);
+      setSelectedClient(clientList[0] ?? "");
     }
   }, [clientList, selectedClient]);
 
@@ -147,7 +147,12 @@ export function ClientComponentsAdmin() {
       ...activeConfig,
       customVariables: [
         ...(activeConfig.customVariables ?? []),
-        { id, label, unit: newVarUnit.trim() || undefined, builtIn: false },
+        {
+          id,
+          label,
+          ...(newVarUnit.trim() ? { unit: newVarUnit.trim() } : {}),
+          builtIn: false,
+        },
       ],
     });
     setNewVarLabel("");

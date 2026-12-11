@@ -109,8 +109,9 @@ export function cacheSingleReport(id: string, row: any): void {
     map[id] = row;
     // Mantener máximo 20 partes cacheados para no saturar localStorage
     const keys = Object.keys(map);
-    if (keys.length > 20) {
-      delete map[keys[0]];
+    const oldestKey = keys[0];
+    if (keys.length > 20 && oldestKey) {
+      delete map[oldestKey];
     }
     localStorage.setItem(CACHED_SINGLE_KEY, JSON.stringify(map));
   } catch {}

@@ -374,7 +374,7 @@ export const setUserExtraPermission = createServerFn({ method: "POST" })
       const { error } = await supabaseAdmin
         .from("client_equipment")
         .update({ num_serie: value } as any)
-        .eq("id", first.id);
+        .eq("id", first!.id);
       if (error) throw error;
       if (rest.length > 0) {
         await supabaseAdmin

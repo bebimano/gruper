@@ -119,7 +119,6 @@ export function useVehicles() {
       // 3. Fallback to local cache if available
       return localList;
     },
-    staleTime: 1000 * 30, // 30 sec
   });
 
   return {

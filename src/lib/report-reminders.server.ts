@@ -38,15 +38,15 @@ function parseConfig(raw?: string | null): ReportRemindersConfig {
     const parsed = JSON.parse(raw);
     const rawRules = Array.isArray(parsed?.rules) ? parsed.rules : [];
     const rules = [0, 1, 2, 3].map((idx) => {
-      const r = rawRules[idx] || fallback.rules[idx];
+      const r = rawRules[idx] || fallback.rules[idx]!;
       const unit: ReminderTimeUnit =
         r?.unit === "seconds" || r?.unit === "minutes" || r?.unit === "hours"
           ? r.unit
-          : fallback.rules[idx].unit;
+          : fallback.rules[idx]!.unit;
       const valNum = Number(r?.value);
       return {
-        enabled: typeof r?.enabled === "boolean" ? r.enabled : fallback.rules[idx].enabled,
-        value: Number.isFinite(valNum) && valNum > 0 ? valNum : fallback.rules[idx].value,
+        enabled: typeof r?.enabled === "boolean" ? r.enabled : fallback.rules[idx]!.enabled,
+        value: Number.isFinite(valNum) && valNum > 0 ? valNum : fallback.rules[idx]!.value,
         unit,
       };
     }) as ReportRemindersConfig["rules"];

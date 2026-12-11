@@ -888,7 +888,7 @@ export const saveWorkerInitialsServer = createServerFn({ method: "POST" })
       const { error } = await supabaseAdmin
         .from("client_equipment")
         .update({ num_serie: clean } as any)
-        .eq("id", first.id);
+        .eq("id", first!.id);
       if (error) throw error;
 
       // Clean up any accidental duplicate rows for this key
@@ -1170,15 +1170,15 @@ function parseRemindersConfig(raw?: string | null): ReportRemindersConfig {
     const parsed = JSON.parse(raw);
     const rawRules = Array.isArray(parsed?.rules) ? parsed.rules : [];
     const rules = [0, 1, 2, 3].map((idx) => {
-      const r = rawRules[idx] || DEFAULT_REMINDERS_CONFIG.rules[idx];
+      const r = rawRules[idx] || DEFAULT_REMINDERS_CONFIG.rules[idx]!;
       const unit: ReminderTimeUnit =
         r?.unit === "seconds" || r?.unit === "minutes" || r?.unit === "hours"
           ? r.unit
-          : DEFAULT_REMINDERS_CONFIG.rules[idx].unit;
+          : DEFAULT_REMINDERS_CONFIG.rules[idx]!.unit;
       const valNum = Number(r?.value);
       return {
-        enabled: typeof r?.enabled === "boolean" ? r.enabled : DEFAULT_REMINDERS_CONFIG.rules[idx].enabled,
-        value: Number.isFinite(valNum) && valNum > 0 ? valNum : DEFAULT_REMINDERS_CONFIG.rules[idx].value,
+        enabled: typeof r?.enabled === "boolean" ? r.enabled : DEFAULT_REMINDERS_CONFIG.rules[idx]!.enabled,
+        value: Number.isFinite(valNum) && valNum > 0 ? valNum : DEFAULT_REMINDERS_CONFIG.rules[idx]!.value,
         unit,
       };
     }) as [ReportReminderRule, ReportReminderRule, ReportReminderRule, ReportReminderRule];
@@ -1257,7 +1257,7 @@ export const saveReportRemindersConfigServer = createServerFn({ method: "POST" }
       const { error } = await supabaseAdmin
         .from("client_equipment")
         .update({ num_serie: payload } as any)
-        .eq("id", first.id);
+        .eq("id", first!.id);
       if (error) throw error;
       if (rest.length > 0) {
         await supabaseAdmin
@@ -1404,7 +1404,7 @@ export const saveSmartKeywordsConfigServer = createServerFn({ method: "POST" })
       const { error } = await supabaseAdmin
         .from("client_equipment")
         .update({ num_serie: payload } as any)
-        .eq("id", first.id);
+        .eq("id", first!.id);
       if (error) throw error;
       if (rest.length > 0) {
         await supabaseAdmin
@@ -1501,7 +1501,7 @@ export const saveClientComponentsConfigServer = createServerFn({ method: "POST" 
       const { error } = await supabaseAdmin
         .from("client_equipment")
         .update({ num_serie: payload } as any)
-        .eq("id", first.id);
+        .eq("id", first!.id);
       if (error) throw error;
       if (rest.length > 0) {
         await supabaseAdmin
@@ -1618,7 +1618,7 @@ export const saveClientComponentsFolderServer = createServerFn({ method: "POST" 
       const { error } = await supabaseAdmin
         .from("client_equipment")
         .update({ num_serie: payload } as any)
-        .eq("id", first.id);
+        .eq("id", first!.id);
       if (error) throw error;
       if (rest.length > 0) {
         await supabaseAdmin
@@ -1723,17 +1723,21 @@ export const syncReportClientComponentsServer = createServerFn({ method: "POST" 
       );
 
       if (existingIdx >= 0) {
+        const previous = items[existingIdx]!;
+        const workHours = extracted.workHours || previous.workHours;
+        const ownership = extracted.ownership || previous.ownership;
+        const lastReportId = extracted.lastReportId || previous.lastReportId;
         items[existingIdx] = {
-          ...items[existingIdx],
+          ...previous,
           componentName: extracted.componentName,
-          workHours: extracted.workHours || items[existingIdx].workHours,
-          ownership: extracted.ownership || items[existingIdx].ownership,
+          ...(workHours ? { workHours } : {}),
+          ...(ownership ? { ownership } : {}),
           variables: {
-            ...(items[existingIdx].variables ?? {}),
+            ...(previous.variables ?? {}),
             ...(extracted.variables ?? {}),
           },
-          lastAction: extracted.lastAction,
-          lastReportId: extracted.lastReportId || items[existingIdx].lastReportId,
+          ...(extracted.lastAction ? { lastAction: extracted.lastAction } : {}),
+          ...(lastReportId ? { lastReportId } : {}),
           updatedAt: nowIso,
         };
       } else {
@@ -1794,9 +1798,11 @@ export const listWorkReportsSummaryServer = createServerFn({ method: "GET" })
     const canReports = isAdmin || !!(profile as any)?.can_work_reports;
     if (!canReports) return [];
 
+    // Extraer en la base de datos solo los campos que usa el listado. Pedir `data`
+    // completo descargaba fotos y firmas en base64 (varios MB) para después descartarlas.
     let q = supabaseAdmin
       .from("work_reports")
-      .select("id, number, user_number, data, created_at, user_id, closed")
+      .select("id, number, user_number, created_at, user_id, closed, tipo:summary_tipo, cliente:summary_cliente, tecnico:summary_tecnico")
       .order("created_at", { ascending: false });
 
     if (!canViewAll) {
@@ -1806,30 +1812,17 @@ export const listWorkReportsSummaryServer = createServerFn({ method: "GET" })
     const { data, error } = await q;
     if (error) throw error;
 
-    return (data ?? []).map((r) => {
-      const d = (r.data as any) || {};
-      return {
-        id: r.id as string,
-        number: r.number as number,
-        user_number: r.user_number as number | null,
-        created_at: r.created_at as string,
-        user_id: r.user_id as string,
-        closed: !!r.closed,
-        data: {
-          tipo: d.tipo,
-          cliente: d.cliente ?? "",
-          tecnico: d.tecnico ?? "",
-          tecnico2: d.tecnico2 ?? "",
-          vehiculo: d.vehiculo ?? "",
-          codigoMaquina: d.codigoMaquina ?? "",
-          numSerie: d.numSerie ?? "",
-          maquinas: Array.isArray(d.maquinas) ? d.maquinas : [],
-          dias: Array.isArray(d.dias) ? d.dias : [],
-          dias2: Array.isArray(d.dias2) ? d.dias2 : [],
-          trabajos: Array.isArray(d.trabajos) ? d.trabajos : [],
-          fotos: [],
-          firma: d.firma ? "1" : "",
-        },
-      };
-    });
+    return (data ?? []).map((r) => ({
+      id: r.id as string,
+      number: r.number as number,
+      user_number: r.user_number as number | null,
+      created_at: r.created_at as string,
+      user_id: r.user_id as string,
+      closed: !!r.closed,
+      data: {
+        tipo: (r as any).tipo ?? "cliente",
+        cliente: (r as any).cliente ?? "",
+        tecnico: (r as any).tecnico ?? "",
+      },
+    }));
   });

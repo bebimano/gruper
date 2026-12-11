@@ -10,6 +10,9 @@
 - [x] Verify submission and validation, then remove the test submission.
 - [ ] Send notifications to mbebi@gruper.es (blocked: sender domain must be configured and verified).
 # Work reports
+- [ ] Restore the visible reports list and verify it with a signed-in admin.
+- [ ] Verify opening an existing report and creating a new report end to end.
+- [ ] Remove redundant report-loading work and verify faster navigation.
 - [x] Client name → email directory; "Enviar por correo" opens the mail app with the report.
 - [x] Automatic email sending with PDF via linked Gmail.
 - [x] Admin can edit closed reports; workers can request one edit if admin allows it.

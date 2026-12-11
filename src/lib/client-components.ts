@@ -166,7 +166,7 @@ export function extractComponentDetailsFromLine(
       raw.match(/(?:n[º°]?\s*(?:de\s*)?serie|n\/s|serie)\s*[:=]?\s*([A-Za-z0-9\-_/]+)/i);
     if (nsMatch?.[1]) {
       serialNumber = nsMatch[1].trim();
-      variables.numero_serie = serialNumber;
+      variables["numero_serie"] = serialNumber;
     }
   }
 
@@ -177,40 +177,40 @@ export function extractComponentDetailsFromLine(
       raw.match(/(\d+(?:[.,]\d+)?\s*(?:h|horas))\b/i);
     if (hoursMatch?.[1]) {
       workHours = hoursMatch[1].trim();
-      variables.horas_trabajo = workHours;
+      variables["horas_trabajo"] = workHours;
     }
   }
 
   if (selectedFields.has("pureza")) {
     const m = raw.match(/Pureza\s*[:=]?\s*([^|\]]+)/i);
-    if (m?.[1]) variables.pureza = m[1].trim();
+    if (m?.[1]) variables["pureza"] = m[1].trim();
   }
 
   if (selectedFields.has("presion_entrada_venturi")) {
     const m = raw.match(/Presi[oó]n\s+entrada\s+Venturi\s*[:=]?\s*([^|\]]+)/i);
-    if (m?.[1]) variables.presion_entrada_venturi = m[1].trim();
+    if (m?.[1]) variables["presion_entrada_venturi"] = m[1].trim();
   }
 
   if (selectedFields.has("presion_salida_venturi")) {
     const m = raw.match(/Presi[oó]n\s+salida\s+Venturi\s*[:=]?\s*([^|\]]+)/i);
-    if (m?.[1]) variables.presion_salida_venturi = m[1].trim();
+    if (m?.[1]) variables["presion_salida_venturi"] = m[1].trim();
   }
 
   if (selectedFields.has("consumo_bomba")) {
     const m = raw.match(/Consumo\s+bomba\s*[:=]?\s*([^|\]]+)/i);
-    if (m?.[1]) variables.consumo_bomba = m[1].trim();
+    if (m?.[1]) variables["consumo_bomba"] = m[1].trim();
   }
 
   if (selectedFields.has("modelo_bomba")) {
     const m = raw.match(/Modelo\s+bomba\s*[:=]?\s*([^|\]]+)/i);
-    if (m?.[1]) variables.modelo_bomba = m[1].trim();
+    if (m?.[1]) variables["modelo_bomba"] = m[1].trim();
   }
 
   if (selectedFields.has("consumo_amperios")) {
     const m =
       raw.match(/Consumo\s+amperios\s*[:=]?\s*([^|\]]+)/i) ||
       raw.match(/(\d+(?:[.,]\d+)?\s*(?:A|amp|amperios))\b/i);
-    if (m?.[1]) variables.consumo_amperios = m[1].trim();
+    if (m?.[1]) variables["consumo_amperios"] = m[1].trim();
   }
 
   let ownership = "";
@@ -218,7 +218,7 @@ export function extractComponentDetailsFromLine(
     const ownerMatch = raw.match(/Propiedad:\s*(Gruper|Cliente)/i);
     if (ownerMatch?.[1]) {
       ownership = ownerMatch[1].trim();
-      variables.propiedad = ownership;
+      variables["propiedad"] = ownership;
     }
   }
 
@@ -237,11 +237,11 @@ export function extractComponentDetailsFromLine(
     componentTypeId: typeDef.id,
     componentName: typeDef.name,
     serialNumber: serialNumber || "Sin N/S",
-    workHours: workHours || undefined,
-    ownership: ownership || undefined,
+    ...(workHours ? { workHours } : {}),
+    ...(ownership ? { ownership } : {}),
     variables,
     lastAction: raw,
-    lastReportId: reportId,
+    ...(reportId ? { lastReportId: reportId } : {}),
   };
 }
 
