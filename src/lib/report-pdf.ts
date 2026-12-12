@@ -332,6 +332,7 @@ export async function generatePdfDoc(
   // 4. HORAS DE TRABAJO Y JORNADAS (Tabla estructurada con cabecera oscura y columnas delimitadas)
   const numDias = r.dias?.length || 1;
   const totals = calculateReportTotals(r);
+  const workerHours = calculateWorkerHours(r);
   const tableHeaderH = 6;
 
   if (isTaller) {
@@ -418,7 +419,7 @@ export async function generatePdfDoc(
     doc.setFont("helvetica", "bold").setFontSize(6.5).setTextColor(PRIMARY_DARK[0], PRIMARY_DARK[1], PRIMARY_DARK[2]);
     doc.text("MANO DE OBRA TOTAL", s1X + tallerCardW / 2, y + 4.2, { align: "center" });
     doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(DARK_RGB[0], DARK_RGB[1], DARK_RGB[2]);
-    doc.text(totals.formattedWorkHours || "0 h", s1X + tallerCardW / 2, y + 10, { align: "center" });
+    doc.text(workerHours.formattedTotal, s1X + tallerCardW / 2, y + 10, { align: "center" });
 
     const s2X = M + tallerCardW + 3;
     doc.setFillColor(CARD_STRIP[0], CARD_STRIP[1], CARD_STRIP[2]);
@@ -548,7 +549,7 @@ export async function generatePdfDoc(
     doc.setFont("helvetica", "bold").setFontSize(6.5).setTextColor(PRIMARY_DARK[0], PRIMARY_DARK[1], PRIMARY_DARK[2]);
     doc.text("MANO DE OBRA TOTAL", s1X + statCardW / 2, y + 4.2, { align: "center" });
     doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(DARK_RGB[0], DARK_RGB[1], DARK_RGB[2]);
-    doc.text(totals.formattedWorkHours || "0 h", s1X + statCardW / 2, y + 10, { align: "center" });
+    doc.text(workerHours.formattedTotal, s1X + statCardW / 2, y + 10, { align: "center" });
 
     // --- KPI 2: KILÓMETROS TOTALES ---
     const s2X = M + statCardW + 3;
@@ -581,7 +582,6 @@ export async function generatePdfDoc(
 
   // 4B. HORAS DEL 2º TRABAJADOR (sin kilómetros) si existe
   const dias2 = r.dias2 ?? [];
-  const workerHours = calculateWorkerHours(r);
   const hasTech2 = workerHours.hasSecondWorker;
   if (hasTech2 && dias2.length > 0) {
     const tech2Name = r.tecnico2?.trim() || "2º Trabajador";

@@ -18,6 +18,16 @@ describe("Work report normalization", () => {
 });
 
 describe("Hours for two workers on the same report", () => {
+  it("totals the screenshot's one hour for Bebi and two hours for Mohamed as three hours", () => {
+    const report = emptyReport("BEBI");
+    report.tecnico2 = "MOHAMED";
+    report.dias = [{ ...emptyDia(), idaDe: "16:13", idaA: "20:13", vueltaDe: "21:13", vueltaA: "23:13" }];
+    report.dias2 = [{ ...emptyDia(), idaDe: "16:14", idaA: "20:14", vueltaDe: "22:14", vueltaA: "23:14" }];
+    const result = calculateWorkerHours(report);
+    expect(result.workers.map((worker) => worker.minutes)).toEqual([60, 120]);
+    expect(result.totalWorkMinutes).toBe(180);
+    expect(result.formattedTotal).toBe("3 h");
+  });
   it("shows each worker's own hours across their days", () => {
     const report = emptyReport("Bebi");
     report.tecnico2 = "Ana";
