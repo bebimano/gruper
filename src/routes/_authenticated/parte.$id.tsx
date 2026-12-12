@@ -1240,23 +1240,29 @@ function Parte() {
                 titleLabel={`Horas de ${r.tecnico2?.trim() || "2º Trabajador"} (sin km)`}
               />
             )}
-            {workerHours.hasSecondWorker && (
               <div aria-label="Resumen de horas por trabajador" className="border-t border-border pt-4">
-                <h3 className="mb-3 text-sm font-semibold">Resumen de horas de trabajo</h3>
-                <dl className="space-y-2 text-sm">
+                <h3 className="mb-3 text-sm font-semibold">Resumen de horas</h3>
+                <div className="space-y-3 text-sm">
                   {workerHours.workers.map((worker, index) => (
-                    <div key={index} className="flex items-start justify-between gap-4">
-                      <dt className="min-w-0 break-words text-muted-foreground">{worker.name}</dt>
-                      <dd className="shrink-0 font-medium tabular-nums">{worker.formatted}</dd>
+                    <div key={index}>
+                      <h4 className="mb-2 break-words font-medium">{worker.name}</h4>
+                      <dl className="grid grid-cols-3 gap-2">
+                        <div><dt className="text-xs text-muted-foreground">Trabajo</dt><dd className="font-medium tabular-nums">{worker.formatted}</dd></div>
+                        <div><dt className="text-xs text-muted-foreground">Desplazamiento</dt><dd className="font-medium tabular-nums">{worker.formattedTravel}</dd></div>
+                        <div><dt className="text-xs text-muted-foreground">Total de horas</dt><dd className="font-semibold tabular-nums">{worker.formattedHours}</dd></div>
+                      </dl>
                     </div>
                   ))}
-                  <div className="flex items-start justify-between gap-4 border-t border-border pt-3 font-semibold">
-                    <dt>Total de ambos trabajadores</dt>
-                    <dd className="shrink-0 text-primary tabular-nums">{workerHours.formattedTotal}</dd>
+                  <div className="border-t border-border pt-3">
+                    <h4 className="mb-2 font-semibold">{workerHours.hasSecondWorker ? "Total de ambos trabajadores" : "Total del parte"}</h4>
+                    <dl className="grid grid-cols-3 gap-2">
+                      <div><dt className="text-xs text-muted-foreground">Trabajo</dt><dd className="font-semibold tabular-nums">{workerHours.formattedTotal}</dd></div>
+                      <div><dt className="text-xs text-muted-foreground">Desplazamiento</dt><dd className="font-semibold tabular-nums">{workerHours.formattedTravelTotal}</dd></div>
+                      <div><dt className="text-xs text-muted-foreground">Total de horas</dt><dd className="font-semibold text-primary tabular-nums">{workerHours.formattedHoursTotal}</dd></div>
+                    </dl>
                   </div>
-                </dl>
+                </div>
               </div>
-            )}
           </div>
         </Section>
 

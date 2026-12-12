@@ -161,22 +161,36 @@ export function calculateReportTotals(report: WorkReport): ReportTotals {
   };
 }
 
-/** Labor totals per worker; travel remains separate from hours worked. */
+/** Separate labor and travel per worker, plus their combined elapsed hours. */
 export function calculateWorkerHours(report: WorkReport) {
   const first = calculateReportTotals(report);
   const second = calculateReportTotals({ ...report, dias: report.dias2 ?? [] });
   const hasSecondWorker = Boolean(report.tecnico2?.trim()) || (report.dias2?.length ?? 0) > 0;
   const totalWorkMinutes = first.totalWorkMinutes + second.totalWorkMinutes;
+  const totalTravelMinutes = first.totalTravelMinutes + second.totalTravelMinutes;
+  const worker = (name: string, totals: ReportTotals) => ({
+    name,
+    minutes: totals.totalWorkMinutes,
+    formatted: totals.formattedWorkHours,
+    travelMinutes: totals.totalTravelMinutes,
+    formattedTravel: totals.formattedTravelHours,
+    totalMinutes: totals.totalWorkMinutes + totals.totalTravelMinutes,
+    formattedHours: formatMinutes(totals.totalWorkMinutes + totals.totalTravelMinutes),
+  });
   return {
     hasSecondWorker,
     workers: [
-      { name: report.tecnico?.trim() || "1º Trabajador", minutes: first.totalWorkMinutes, formatted: first.formattedWorkHours },
+      worker(report.tecnico?.trim() || "1º Trabajador", first),
       ...(hasSecondWorker
-        ? [{ name: report.tecnico2?.trim() || "2º Trabajador", minutes: second.totalWorkMinutes, formatted: second.formattedWorkHours }]
+        ? [worker(report.tecnico2?.trim() || "2º Trabajador", second)]
         : []),
     ],
     totalWorkMinutes,
     formattedTotal: formatMinutes(totalWorkMinutes),
+    totalTravelMinutes,
+    formattedTravelTotal: formatMinutes(totalTravelMinutes),
+    totalMinutes: totalWorkMinutes + totalTravelMinutes,
+    formattedHoursTotal: formatMinutes(totalWorkMinutes + totalTravelMinutes),
   };
 }
 

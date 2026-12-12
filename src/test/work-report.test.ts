@@ -36,10 +36,34 @@ describe("Hours for two workers on the same report", () => {
       { ...emptyDia(), mananaDe: "09:00", mananaA: "10:00" },
     ];
     report.dias2 = [{ ...emptyDia(), mananaDe: "09:00", mananaA: "10:00", tardeDe: "15:00", tardeA: "16:15" }];
-    expect(calculateWorkerHours(report).workers).toEqual([
+    expect(calculateWorkerHours(report).workers).toMatchObject([
       { name: "Bebi", minutes: 210, formatted: "3 h 30 min" },
       { name: "Ana", minutes: 135, formatted: "2 h 15 min" },
     ]);
+  });
+
+  it("adds each worker's travel hours from the screenshot without altering labor", () => {
+    const report = emptyReport("BEBI");
+    report.tecnico2 = "MOHAMED";
+    report.dias = [{ ...emptyDia(), idaDe: "16:13", idaA: "20:13", vueltaDe: "21:13", vueltaA: "23:13" }];
+    report.dias2 = [{ ...emptyDia(), idaDe: "16:14", idaA: "20:14", vueltaDe: "22:14", vueltaA: "23:14" }];
+    const result = calculateWorkerHours(report);
+    expect(result.workers.map((worker) => worker.travelMinutes)).toEqual([360, 300]);
+    expect(result.totalTravelMinutes).toBe(660);
+    expect(result.formattedTravelTotal).toBe("11 h");
+    expect(result.totalWorkMinutes).toBe(180);
+  });
+
+  it("shows total hours as work plus travel individually and for both workers", () => {
+    const report = emptyReport("BEBI");
+    report.tecnico2 = "MOHAMED";
+    report.dias = [{ ...emptyDia(), idaDe: "16:13", idaA: "20:13", vueltaDe: "21:13", vueltaA: "23:13" }];
+    report.dias2 = [{ ...emptyDia(), idaDe: "16:14", idaA: "20:14", vueltaDe: "22:14", vueltaA: "23:14" }];
+    const result = calculateWorkerHours(report);
+    expect(result.workers.map((worker) => worker.totalMinutes)).toEqual([420, 420]);
+    expect(result.workers.map((worker) => worker.formattedHours)).toEqual(["7 h", "7 h"]);
+    expect(result.totalMinutes).toBe(840);
+    expect(result.formattedHoursTotal).toBe("14 h");
   });
 
   it("adds both workers' labor hours, even when simultaneous, without including travel", () => {

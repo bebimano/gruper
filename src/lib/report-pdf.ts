@@ -575,7 +575,7 @@ export async function generatePdfDoc(
     doc.setFont("helvetica", "bold").setFontSize(6.5).setTextColor(MUTED_RGB[0], MUTED_RGB[1], MUTED_RGB[2]);
     doc.text("TIEMPO DE VIAJE", s3X + statCardW / 2, y + 4.2, { align: "center" });
     doc.setFont("helvetica", "bold").setFontSize(11).setTextColor(DARK_RGB[0], DARK_RGB[1], DARK_RGB[2]);
-    doc.text(totals.formattedTravelHours || "0 min", s3X + statCardW / 2, y + 10, { align: "center" });
+    doc.text(workerHours.formattedTravelTotal, s3X + statCardW / 2, y + 10, { align: "center" });
 
     y += statCardH + 5;
   }
@@ -720,25 +720,43 @@ export async function generatePdfDoc(
     y += 12;
   }
 
-  if (hasTech2) {
-    title("Resumen de horas de trabajo por trabajador");
-    for (const worker of workerHours.workers) {
-      const nameLines: string[] = doc.splitTextToSize(worker.name, contentW - 48);
-      const rowH = Math.max(7, nameLines.length * 4 + 3);
+  {
+    title("Resumen de horas: trabajo y desplazamiento");
+    need(25);
+    const columnWidth = 34;
+    const valueX = [W - M - columnWidth * 2.5, W - M - columnWidth * 1.5, W - M - columnWidth * 0.5];
+    doc.setFillColor(SLATE_HEADER[0], SLATE_HEADER[1], SLATE_HEADER[2]);
+    doc.rect(M, y, contentW, 7, "F");
+    doc.setFont("helvetica", "bold").setFontSize(7).setTextColor(CARD_BG[0], CARD_BG[1], CARD_BG[2]);
+    doc.text("TRABAJADOR", M + 3, y + 4.8);
+    ["TRABAJO", "DESPLAZAMIENTO", "TOTAL HORAS"].forEach((label, index) => {
+      const x = valueX[index];
+      if (x !== undefined) doc.text(label, x, y + 4.8, { align: "center" });
+    });
+    y += 7;
+    const hoursRow = (name: string, values: string[], isTotal = false) => {
+      doc.setFont("helvetica", isTotal ? "bold" : "normal").setFontSize(8);
+      const nameLines: string[] = doc.splitTextToSize(name, contentW - columnWidth * 3 - 6);
+      const rowH = Math.max(9, nameLines.length * 4 + 4);
       need(rowH);
-      doc.setFont("helvetica", "normal").setFontSize(8).setTextColor(TEXT_RGB[0], TEXT_RGB[1], TEXT_RGB[2]);
-      doc.text(nameLines, M + 3, y + 4.5);
+      if (isTotal) {
+        doc.setFillColor(ACCENT_BG[0], ACCENT_BG[1], ACCENT_BG[2]);
+        doc.rect(M, y, contentW, rowH, "F");
+      }
+      doc.setTextColor(TEXT_RGB[0], TEXT_RGB[1], TEXT_RGB[2]);
+      doc.text(nameLines, M + 3, y + 5.5);
       doc.setFont("helvetica", "bold");
-      doc.text(worker.formatted, W - M - 3, y + 4.5, { align: "right" });
+      values.forEach((value, index) => {
+        const x = valueX[index];
+        if (x !== undefined) doc.text(value, x, y + 5.5, { align: "center" });
+      });
       y += rowH;
+    };
+    for (const worker of workerHours.workers) {
+      hoursRow(worker.name, [worker.formatted, worker.formattedTravel, worker.formattedHours]);
     }
-    need(12);
-    doc.setFillColor(ACCENT_BG[0], ACCENT_BG[1], ACCENT_BG[2]);
-    doc.rect(M, y, contentW, 9, "F");
-    doc.setFont("helvetica", "bold").setFontSize(9).setTextColor(PRIMARY_DARK[0], PRIMARY_DARK[1], PRIMARY_DARK[2]);
-    doc.text("TOTAL DE AMBOS TRABAJADORES", M + 3, y + 6);
-    doc.text(workerHours.formattedTotal, W - M - 3, y + 6, { align: "right" });
-    y += 14;
+    hoursRow(hasTech2 ? "TOTAL DE AMBOS TRABAJADORES" : "TOTAL DEL PARTE", [workerHours.formattedTotal, workerHours.formattedTravelTotal, workerHours.formattedHoursTotal], true);
+    y += 5;
   }
 
   // 5. TRABAJO REALIZADO (Lista estructurada y moderna)
