@@ -40,6 +40,7 @@ import {
 } from "@/lib/offline-reports";
 import { ReportPhotos } from "@/components/ReportPhotos";
 import { WorkTimeTracker } from "@/components/WorkTimeTracker";
+import { calculateWorkerHours } from "@/lib/time-calculator";
 import { DietasGastosSelector } from "@/components/DietasGastosSelector";
 import { SettingsDropdown } from "@/components/SettingsDropdown";
 
@@ -415,6 +416,7 @@ function Parte() {
   }
 
   if (!r) return <p className="p-8 text-center text-muted-foreground">{existing.isFetched && !existing.data ? "Parte no encontrado" : "Cargando…"}</p>;
+  const workerHours = calculateWorkerHours(r);
 
   const closed = !!existing.data?.closed;
   const isAdmin = !!me.data?.isAdmin;
@@ -1237,6 +1239,23 @@ function Parte() {
                 hideKm={true}
                 titleLabel={`Horas de ${r.tecnico2?.trim() || "2º Trabajador"} (sin km)`}
               />
+            )}
+            {workerHours.hasSecondWorker && (
+              <div aria-label="Resumen de horas por trabajador" className="border-t border-border pt-4">
+                <h3 className="mb-3 text-sm font-semibold">Resumen de horas de trabajo</h3>
+                <dl className="space-y-2 text-sm">
+                  {workerHours.workers.map((worker, index) => (
+                    <div key={index} className="flex items-start justify-between gap-4">
+                      <dt className="min-w-0 break-words text-muted-foreground">{worker.name}</dt>
+                      <dd className="shrink-0 font-medium tabular-nums">{worker.formatted}</dd>
+                    </div>
+                  ))}
+                  <div className="flex items-start justify-between gap-4 border-t border-border pt-3 font-semibold">
+                    <dt>Total de ambos trabajadores</dt>
+                    <dd className="shrink-0 text-primary tabular-nums">{workerHours.formattedTotal}</dd>
+                  </div>
+                </dl>
+              </div>
             )}
           </div>
         </Section>

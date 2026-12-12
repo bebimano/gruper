@@ -1,7 +1,7 @@
 import { jsPDF } from "jspdf";
 import logo from "@/assets/gruper-logo.png.asset.json";
 import type { WorkReport, Dia } from "@/lib/work-report";
-import { calculateReportTotals, durationMinutes, timeToMinutes, formatMinutes } from "@/lib/time-calculator";
+import { calculateReportTotals, calculateWorkerHours, durationMinutes, timeToMinutes, formatMinutes } from "@/lib/time-calculator";
 
 async function toDataUrl(url: string): Promise<string | null> {
   try {
@@ -581,7 +581,8 @@ export async function generatePdfDoc(
 
   // 4B. HORAS DEL 2º TRABAJADOR (sin kilómetros) si existe
   const dias2 = r.dias2 ?? [];
-  const hasTech2 = Boolean(r.tecnico2?.trim()) || dias2.some((d) => d.idaDe || d.idaA || d.vueltaDe || d.vueltaA || d.mananaDe || d.tardeDe);
+  const workerHours = calculateWorkerHours(r);
+  const hasTech2 = workerHours.hasSecondWorker;
   if (hasTech2 && dias2.length > 0) {
     const tech2Name = r.tecnico2?.trim() || "2º Trabajador";
     const totals2 = calculateReportTotals({ ...r, dias: dias2 });
@@ -717,6 +718,27 @@ export async function generatePdfDoc(
       : `${tech2Name} · MANO DE OBRA: ${totals2.formattedWorkHours || "0 h"}   ·   TIEMPO DE VIAJE: ${totals2.formattedTravelHours || "0 min"}`;
     doc.text(summary2Text, M + contentW / 2, y + 5.2, { align: "center" });
     y += 12;
+  }
+
+  if (hasTech2) {
+    title("Resumen de horas de trabajo por trabajador");
+    for (const worker of workerHours.workers) {
+      const nameLines: string[] = doc.splitTextToSize(worker.name, contentW - 48);
+      const rowH = Math.max(7, nameLines.length * 4 + 3);
+      need(rowH);
+      doc.setFont("helvetica", "normal").setFontSize(8).setTextColor(TEXT_RGB[0], TEXT_RGB[1], TEXT_RGB[2]);
+      doc.text(nameLines, M + 3, y + 4.5);
+      doc.setFont("helvetica", "bold");
+      doc.text(worker.formatted, W - M - 3, y + 4.5, { align: "right" });
+      y += rowH;
+    }
+    need(12);
+    doc.setFillColor(ACCENT_BG[0], ACCENT_BG[1], ACCENT_BG[2]);
+    doc.rect(M, y, contentW, 9, "F");
+    doc.setFont("helvetica", "bold").setFontSize(9).setTextColor(PRIMARY_DARK[0], PRIMARY_DARK[1], PRIMARY_DARK[2]);
+    doc.text("TOTAL DE AMBOS TRABAJADORES", M + 3, y + 6);
+    doc.text(workerHours.formattedTotal, W - M - 3, y + 6, { align: "right" });
+    y += 14;
   }
 
   // 5. TRABAJO REALIZADO (Lista estructurada y moderna)

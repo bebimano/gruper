@@ -161,6 +161,25 @@ export function calculateReportTotals(report: WorkReport): ReportTotals {
   };
 }
 
+/** Labor totals per worker; travel remains separate from hours worked. */
+export function calculateWorkerHours(report: WorkReport) {
+  const first = calculateReportTotals(report);
+  const second = calculateReportTotals({ ...report, dias: report.dias2 ?? [] });
+  const hasSecondWorker = Boolean(report.tecnico2?.trim()) || (report.dias2?.length ?? 0) > 0;
+  const totalWorkMinutes = first.totalWorkMinutes + second.totalWorkMinutes;
+  return {
+    hasSecondWorker,
+    workers: [
+      { name: report.tecnico?.trim() || "1º Trabajador", minutes: first.totalWorkMinutes, formatted: first.formattedWorkHours },
+      ...(hasSecondWorker
+        ? [{ name: report.tecnico2?.trim() || "2º Trabajador", minutes: second.totalWorkMinutes, formatted: second.formattedWorkHours }]
+        : []),
+    ],
+    totalWorkMinutes,
+    formattedTotal: formatMinutes(totalWorkMinutes),
+  };
+}
+
 /**
  * Gets current time in "HH:MM" format.
  */

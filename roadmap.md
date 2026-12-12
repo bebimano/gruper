@@ -10,6 +10,7 @@
 - [x] Verify submission and validation, then remove the test submission.
 - [ ] Send notifications to mbebi@gruper.es (blocked: sender domain must be configured and verified).
 # Work reports
+- [x] Show each worker's labor hours and the combined total in the report and PDF; verified five tests, signed-in desktop/mobile form and downloaded PDF (3 h 30 min + 2 h 15 min = 5 h 45 min).
 - [ ] Restore the visible reports list and verify it with a signed-in admin.
 - [ ] Verify opening an existing report and creating a new report end to end.
 - [ ] Remove redundant report-loading work and verify faster navigation.
