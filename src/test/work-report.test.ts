@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalizeReport } from "@/lib/work-report";
-import { calculateWorkerHours } from "@/lib/time-calculator";
+import { calculateDailyWorkerHours, calculateWorkerHours } from "@/lib/time-calculator";
 import { emptyDia, emptyReport } from "@/lib/work-report";
 
 describe("Work report normalization", () => {
@@ -83,5 +83,52 @@ describe("Hours for two workers on the same report", () => {
     report.tecnico2 = "Ana";
     expect(calculateWorkerHours(report).workers[1]?.minutes).toBe(0);
     expect(calculateWorkerHours(report).formattedTotal).toBe("3 h");
+  });
+});
+
+describe("Daily work and travel breakdown", () => {
+  it("adds both workers by date, even when their days are in different orders", () => {
+    const report = emptyReport("BEBI");
+    report.tecnico2 = "MOHAMED";
+    report.dias = [
+      { ...emptyDia(), fecha: "2026-12-13", idaDe: "07:00", idaA: "08:00", vueltaDe: "10:00", vueltaA: "11:00" },
+      { ...emptyDia(), fecha: "2026-12-14", idaDe: "08:00", idaA: "08:30", vueltaDe: "11:30", vueltaA: "12:00" },
+    ];
+    report.dias2 = [
+      { ...emptyDia(), fecha: "2026-12-14", idaDe: "08:00", idaA: "09:00", vueltaDe: "10:00", vueltaA: "11:00" },
+      { ...emptyDia(), fecha: "2026-12-13", idaDe: "08:00", idaA: "08:30", vueltaDe: "11:30", vueltaA: "12:00" },
+    ];
+    const days = calculateDailyWorkerHours(report);
+    expect(days.map((day) => [day.date, day.totalWorkMinutes, day.totalTravelMinutes, day.totalMinutes])).toEqual([
+      ["2026-12-13", 300, 180, 480], ["2026-12-14", 240, 180, 420],
+    ]);
+    expect(days[0]?.workers.map((worker) => [worker.name, worker.minutes, worker.travelMinutes, worker.totalMinutes])).toEqual([
+      ["BEBI", 120, 120, 240], ["MOHAMED", 180, 60, 240],
+    ]);
+    const total = calculateWorkerHours(report);
+    expect([total.formattedTotal, total.formattedTravelTotal, total.formattedHoursTotal]).toEqual(["9 h", "6 h", "15 h"]);
+    expect(days.reduce((sum, day) => sum + day.totalMinutes, 0)).toBe(total.totalMinutes);
+  });
+
+  it("merges repeated dates and preserves days worked only by the second worker", () => {
+    const report = emptyReport("BEBI");
+    report.tecnico2 = "MOHAMED";
+    report.dias = [
+      { ...emptyDia(), fecha: "2026-12-13", mananaDe: "08:00", mananaA: "09:00" },
+      { ...emptyDia(), fecha: "2026-12-13", tardeDe: "14:00", tardeA: "16:00" },
+    ];
+    report.dias2 = [{ ...emptyDia(), fecha: "2026-12-14", idaDe: "07:00", idaA: "08:00", vueltaDe: "10:00", vueltaA: "11:00" }];
+    const days = calculateDailyWorkerHours(report);
+    expect(days).toHaveLength(2);
+    expect(days[0]?.totalWorkMinutes).toBe(180);
+    expect(days[1]?.workers).toMatchObject([{ name: "MOHAMED", minutes: 120, travelMinutes: 120, totalMinutes: 240 }]);
+  });
+
+  it("does not lose undated hours or include blank placeholder days", () => {
+    const report = emptyReport("BEBI");
+    report.dias = [emptyDia(), { ...emptyDia(), mananaDe: "22:00", mananaA: "01:00" }];
+    const days = calculateDailyWorkerHours(report);
+    expect(days).toHaveLength(1);
+    expect(days[0]).toMatchObject({ date: "", label: "Día 2 · Sin fecha", totalMinutes: 180 });
   });
 });

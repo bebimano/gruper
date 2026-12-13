@@ -7,8 +7,8 @@ export function timeToMinutes(timeStr?: string): number | null {
   if (!timeStr || typeof timeStr !== "string") return null;
   const match = timeStr.trim().match(/^(\d{1,2}):(\d{2})$/);
   if (!match) return null;
-  const h = parseInt(match[1]!, 10);
-  const m = parseInt(match[2]!, 10);
+  const h = parseInt(match[1] ?? "", 10);
+  const m = parseInt(match[2] ?? "", 10);
   if (isNaN(h) || isNaN(m)) return null;
   return h * 60 + m;
 }
@@ -192,6 +192,45 @@ export function calculateWorkerHours(report: WorkReport) {
     totalMinutes: totalWorkMinutes + totalTravelMinutes,
     formattedHoursTotal: formatMinutes(totalWorkMinutes + totalTravelMinutes),
   };
+}
+
+/** Group worker-hours by the recorded date, not by each worker's row order. */
+export function calculateDailyWorkerHours(report: WorkReport) {
+  const names = calculateWorkerHours(report).workers.map((worker) => worker.name);
+  const groups = new Map<string, { date: string; label: string; days: Dia[][] }>();
+  [report.dias ?? [], report.dias2 ?? []].forEach((days, workerIndex) => {
+    days.forEach((day, index) => {
+      const date = day.fecha?.trim() ?? "";
+      const totals = calculateDayTotals(day);
+      if (!date && totals.workMinutes === 0 && totals.travelMinutes === 0) return;
+      const key = date || `undated-${index}`;
+      const group = groups.get(key) ?? {
+        date,
+        label: date ? formatReportDay(date) : `Día ${index + 1} · Sin fecha`,
+        days: [[], []],
+      };
+      group.days[workerIndex]?.push(day);
+      groups.set(key, group);
+    });
+  });
+  return [...groups.entries()]
+    .sort(([keyA, a], [keyB, b]) => a.date && b.date ? a.date.localeCompare(b.date) : a.date ? -1 : b.date ? 1 : keyA.localeCompare(keyB))
+    .map(([key, group]) => {
+      const hours = calculateWorkerHours({ ...report, dias: group.days[0] ?? [], dias2: group.days[1] ?? [] });
+      return {
+        key,
+        date: group.date,
+        label: group.label,
+        ...hours,
+        workers: hours.workers.filter((_, index) => (group.days[index]?.length ?? 0) > 0)
+          .map((worker, index) => ({ ...worker, name: worker.name || names[index] || "Trabajador" })),
+      };
+    });
+}
+
+function formatReportDay(date: string): string {
+  const match = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : date;
 }
 
 /**

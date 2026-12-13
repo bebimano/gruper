@@ -1,7 +1,7 @@
 import { jsPDF } from "jspdf";
 import logo from "@/assets/gruper-logo.png.asset.json";
 import type { WorkReport, Dia } from "@/lib/work-report";
-import { calculateReportTotals, calculateWorkerHours, durationMinutes, timeToMinutes, formatMinutes } from "@/lib/time-calculator";
+import { calculateDailyWorkerHours, calculateReportTotals, calculateWorkerHours, durationMinutes, timeToMinutes, formatMinutes } from "@/lib/time-calculator";
 
 async function toDataUrl(url: string): Promise<string | null> {
   try {
@@ -722,23 +722,28 @@ export async function generatePdfDoc(
 
   {
     title("Resumen de horas: trabajo y desplazamiento");
-    need(25);
+    need(45);
     const columnWidth = 34;
     const valueX = [W - M - columnWidth * 2.5, W - M - columnWidth * 1.5, W - M - columnWidth * 0.5];
-    doc.setFillColor(SLATE_HEADER[0], SLATE_HEADER[1], SLATE_HEADER[2]);
-    doc.rect(M, y, contentW, 7, "F");
-    doc.setFont("helvetica", "bold").setFontSize(7).setTextColor(CARD_BG[0], CARD_BG[1], CARD_BG[2]);
-    doc.text("TRABAJADOR", M + 3, y + 4.8);
-    ["TRABAJO", "DESPLAZAMIENTO", "TOTAL HORAS"].forEach((label, index) => {
-      const x = valueX[index];
-      if (x !== undefined) doc.text(label, x, y + 4.8, { align: "center" });
-    });
-    y += 7;
+    const hoursHeader = (label = "TRABAJADOR") => {
+      doc.setFillColor(SLATE_HEADER[0], SLATE_HEADER[1], SLATE_HEADER[2]);
+      doc.rect(M, y, contentW, 7, "F");
+      doc.setFont("helvetica", "bold").setFontSize(7).setTextColor(CARD_BG[0], CARD_BG[1], CARD_BG[2]);
+      doc.text(label, M + 3, y + 4.8);
+      ["TRABAJO", "DESPLAZAMIENTO", "TOTAL HORAS"].forEach((heading, index) => {
+        const x = valueX[index];
+        if (x !== undefined) doc.text(heading, x, y + 4.8, { align: "center" });
+      });
+      y += 7;
+    };
+    hoursHeader();
     const hoursRow = (name: string, values: string[], isTotal = false) => {
       doc.setFont("helvetica", isTotal ? "bold" : "normal").setFontSize(8);
       const nameLines: string[] = doc.splitTextToSize(name, contentW - columnWidth * 3 - 6);
       const rowH = Math.max(9, nameLines.length * 4 + 4);
-      need(rowH);
+      const previousPage = doc.getNumberOfPages();
+      need(rowH + 7);
+      if (doc.getNumberOfPages() !== previousPage) hoursHeader();
       if (isTotal) {
         doc.setFillColor(ACCENT_BG[0], ACCENT_BG[1], ACCENT_BG[2]);
         doc.rect(M, y, contentW, rowH, "F");
@@ -757,6 +762,23 @@ export async function generatePdfDoc(
     }
     hoursRow(hasTech2 ? "TOTAL DE AMBOS TRABAJADORES" : "TOTAL DEL PARTE", [workerHours.formattedTotal, workerHours.formattedTravelTotal, workerHours.formattedHoursTotal], true);
     y += 5;
+    const dailyHours = calculateDailyWorkerHours(r);
+    if (dailyHours.length > 0) {
+      title("Desglose por días: trabajo y desplazamiento");
+      for (const day of dailyHours) {
+        need(7 + (day.workers.length + 1) * 12);
+        hoursHeader(day.label);
+        for (const worker of day.workers) {
+          hoursRow(worker.name, [worker.formatted, worker.formattedTravel, worker.formattedHours]);
+        }
+        hoursRow("TOTAL DEL DÍA", [day.formattedTotal, day.formattedTravelTotal, day.formattedHoursTotal], true);
+        y += 4;
+      }
+      need(25);
+      hoursHeader("TOTAL DEL PARTE");
+      hoursRow("TODOS LOS DÍAS Y TRABAJADORES", [workerHours.formattedTotal, workerHours.formattedTravelTotal, workerHours.formattedHoursTotal], true);
+      y += 5;
+    }
   }
 
   // 5. TRABAJO REALIZADO (Lista estructurada y moderna)
