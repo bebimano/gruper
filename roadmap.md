@@ -10,7 +10,7 @@
 - [x] Verify submission and validation, then remove the test submission.
 - [ ] Send notifications to mbebi@gruper.es (blocked: sender domain must be configured and verified).
 # Work reports
-- [ ] Show prominent combined work, travel and overall totals plus daily breakdown per worker in the form and PDF; verify calculations and signed-in flow.
+- [x] Show prominent combined work, travel and overall totals plus daily breakdown per worker in the form and PDF; verified eleven tests, signed-in desktop/mobile and downloaded PDF (9 h work + 6 h travel = 15 h; daily totals 8 h and 7 h). Removed temporary test report and profile.
 - [x] Show individual and combined work, travel and total hours in the report and PDF; verified eight tests, signed-in desktop/mobile form and downloaded PDF (3 h work + 11 h travel = 14 h total).
 - [x] Correct the PDF's main labor total to include both workers; verified six tests and signed-in PDF download showing Bebi 1 h, Mohamed 2 h and total 3 h.
 - [x] Show each worker's labor hours and the combined total in the report and PDF; verified five tests, signed-in desktop/mobile form and downloaded PDF (3 h 30 min + 2 h 15 min = 5 h 45 min).
