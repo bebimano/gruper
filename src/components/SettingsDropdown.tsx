@@ -18,6 +18,7 @@ import {
   BellRing,
   Wand2,
   FolderKanban,
+  Gauge,
   ArrowRight,
   Sparkles,
 } from "lucide-react";
@@ -70,6 +71,13 @@ export const SETTINGS_SUBMENUS: SettingsSubmenuItem[] = [
     label: "Componentes cliente",
     description: "Concentradores, bombas, ozono, venturi…",
     icon: FolderKanban,
+    category: "equipos",
+  },
+  {
+    value: "critical_components",
+    label: "Horas vida útil",
+    description: "Mantenimiento preventivo y avisos",
+    icon: Gauge,
     category: "equipos",
   },
   {

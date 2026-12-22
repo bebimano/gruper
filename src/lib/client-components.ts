@@ -36,6 +36,15 @@ export interface ClientComponentsConfig {
   disabledClients: string[]; // normalized lowercase client names when applyToAllClients is true
 }
 
+export interface ClientComponentReading {
+  date: string;
+  workHours?: string;
+  ownership?: string;
+  variables?: Record<string, string>;
+  action?: string;
+  reportId?: string;
+}
+
 export interface ClientSavedComponent {
   id: string;
   componentTypeId: string;
@@ -47,6 +56,7 @@ export interface ClientSavedComponent {
   lastAction?: string;
   lastReportId?: string;
   updatedAt: string;
+  history?: ClientComponentReading[];
 }
 
 export const DEFAULT_CLIENT_COMPONENTS_CONFIG: ClientComponentsConfig = {

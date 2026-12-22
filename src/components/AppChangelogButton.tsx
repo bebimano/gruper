@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-const LATEST_CHANGELOG_ID = "2026-12-10-v2";
+const LATEST_CHANGELOG_ID = "2026-12-22";
 const SEEN_KEY = "gruper_changelog_seen_version";
 
 type ChangeType = "Nuevo" | "Mejorado" | "Diseño";
@@ -79,6 +79,16 @@ const CHANGELOG_GROUPS: ChangeGroup[] = [
     category: "Partes de trabajo y taller",
     icon: Wrench,
     items: [
+      {
+        type: "Nuevo",
+        title: "Control de vida útil de componentes críticos",
+        description: "Horómetro en partes, cuenta atrás de horas y avisos por pop-up, correo y WhatsApp.",
+      },
+      {
+        type: "Mejorado",
+        title: "Historial de revisiones en componentes",
+        description: "Las nuevas horas, pureza o presiones se apilan con fecha debajo de las anteriores.",
+      },
       {
         type: "Nuevo",
         title: "Carpeta de componentes por cliente",
@@ -237,7 +247,7 @@ export function AppChangelogButton() {
           <div className="p-3.5 border-t border-border/70 bg-card flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-              Actualizado · 10/12/2026
+              Actualizado · 22/12/2026
             </span>
             <Button
               type="button"

@@ -625,7 +625,45 @@ export function ClientComponentsAdmin() {
                     </div>
                   )}
 
-                  {item.lastAction && (
+                  {item.history && item.history.length > 0 && (
+                    <div className="border-t border-border/50 pt-2 space-y-1.5">
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                        Historial de revisiones ({item.history.length})
+                      </span>
+                      <div className="space-y-1">
+                        {item.history.map((h, idx) => {
+                          const hExtras = Object.entries(h.variables ?? {}).filter(
+                            ([k]) => k !== "numero_serie" && k !== "propiedad"
+                          );
+                          return (
+                            <div
+                              key={idx}
+                              className="rounded-lg bg-muted/40 border border-border/50 px-2.5 py-1.5 text-[11px] flex flex-wrap items-center gap-x-2.5 gap-y-0.5"
+                            >
+                              <span className="font-mono font-bold text-primary shrink-0">
+                                {new Date(h.date).toLocaleDateString("es-ES")}
+                              </span>
+                              {h.workHours && !h.variables?.horas_trabajo && (
+                                <span className="text-foreground font-medium">
+                                  {h.workHours}
+                                </span>
+                              )}
+                              {hExtras.map(([k, val]) => (
+                                <span key={k} className="text-foreground">
+                                  <strong className="text-muted-foreground font-medium">
+                                    {varLabelMap.get(k) || k}:
+                                  </strong>{" "}
+                                  {val}
+                                </span>
+                              ))}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {item.lastAction && (!item.history || item.history.length <= 1) && (
                     <p className="text-[11px] text-muted-foreground line-clamp-2 border-t border-border/50 pt-1.5">
                       {item.lastAction}
                     </p>

@@ -1588,6 +1588,18 @@ export const saveClientComponentsFolderServer = createServerFn({ method: "POST" 
             lastAction: z.string().optional(),
             lastReportId: z.string().optional(),
             updatedAt: z.string(),
+            history: z
+              .array(
+                z.object({
+                  date: z.string(),
+                  workHours: z.string().optional(),
+                  ownership: z.string().optional(),
+                  variables: z.record(z.string()).optional(),
+                  action: z.string().optional(),
+                  reportId: z.string().optional(),
+                })
+              )
+              .optional(),
           })
         ),
       })
@@ -1727,6 +1739,43 @@ export const syncReportClientComponentsServer = createServerFn({ method: "POST" 
         const workHours = extracted.workHours || previous.workHours;
         const ownership = extracted.ownership || previous.ownership;
         const lastReportId = extracted.lastReportId || previous.lastReportId;
+
+        const prevHistory =
+          Array.isArray(previous.history) && previous.history.length > 0
+            ? [...previous.history]
+            : [
+                {
+                  date: previous.updatedAt,
+                  ...(previous.workHours ? { workHours: previous.workHours } : {}),
+                  ...(previous.ownership ? { ownership: previous.ownership } : {}),
+                  ...(previous.variables ? { variables: previous.variables } : {}),
+                  ...(previous.lastAction ? { action: previous.lastAction } : {}),
+                  ...(previous.lastReportId ? { reportId: previous.lastReportId } : {}),
+                },
+              ];
+
+        const nextReading = {
+          date: nowIso,
+          ...(extracted.workHours ? { workHours: extracted.workHours } : {}),
+          ...(extracted.ownership ? { ownership: extracted.ownership } : {}),
+          ...(extracted.variables ? { variables: extracted.variables } : {}),
+          ...(extracted.lastAction ? { action: extracted.lastAction } : {}),
+          ...(extracted.lastReportId ? { reportId: extracted.lastReportId } : {}),
+        };
+
+        const lastEntry = prevHistory[prevHistory.length - 1];
+        const sameReport =
+          Boolean(extracted.lastReportId) && lastEntry?.reportId === extracted.lastReportId;
+        const sameValues =
+          (lastEntry?.workHours ?? "") === (extracted.workHours ?? "") &&
+          JSON.stringify(lastEntry?.variables ?? {}) === JSON.stringify(extracted.variables ?? {});
+
+        if (sameReport) {
+          prevHistory[prevHistory.length - 1] = { ...lastEntry, ...nextReading };
+        } else if (!sameValues) {
+          prevHistory.push(nextReading);
+        }
+
         items[existingIdx] = {
           ...previous,
           componentName: extracted.componentName,
@@ -1739,12 +1788,23 @@ export const syncReportClientComponentsServer = createServerFn({ method: "POST" 
           ...(extracted.lastAction ? { lastAction: extracted.lastAction } : {}),
           ...(lastReportId ? { lastReportId } : {}),
           updatedAt: nowIso,
+          history: prevHistory,
         };
       } else {
         items.unshift({
           id: `cc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           ...extracted,
           updatedAt: nowIso,
+          history: [
+            {
+              date: nowIso,
+              ...(extracted.workHours ? { workHours: extracted.workHours } : {}),
+              ...(extracted.ownership ? { ownership: extracted.ownership } : {}),
+              ...(extracted.variables ? { variables: extracted.variables } : {}),
+              ...(extracted.lastAction ? { action: extracted.lastAction } : {}),
+              ...(extracted.lastReportId ? { reportId: extracted.lastReportId } : {}),
+            },
+          ],
         });
       }
       changes += 1;

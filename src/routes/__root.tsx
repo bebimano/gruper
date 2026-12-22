@@ -23,6 +23,7 @@ import { IosInstallPrompt } from "@/components/IosInstallPrompt";
 import { AppUpdateNotifier } from "@/components/AppUpdateNotifier";
 import { ReportReminderNotifier } from "@/components/ReportReminderNotifier";
 import { OfflineSyncManager } from "@/components/OfflineSyncManager";
+import { MaintenanceAlertNotifier } from "@/components/MaintenanceAlertNotifier";
 
 function NotFoundComponent() {
   return (
@@ -180,6 +181,7 @@ function RootComponent() {
       <AppUpdateNotifier currentCssUrl={appCss} />
       <ReportReminderNotifier />
       <OfflineSyncManager />
+      <MaintenanceAlertNotifier />
     </QueryClientProvider>
   );
 }

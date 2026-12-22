@@ -28,6 +28,7 @@ import {
   getClientComponentsFolderServer,
   syncReportClientComponentsServer,
 } from "@/lib/reports.functions";
+import { recordHorometroFromReportServer } from "@/lib/critical-components.functions";
 import { DEFAULT_SMART_KEYWORDS_CONFIG } from "@/lib/smart-keywords";
 import { SmartTrabajoLine } from "@/components/SmartTrabajoLine";
 import { useWorkerInitials, formatReportNumber } from "@/lib/worker-initials";
@@ -114,6 +115,30 @@ function Parte() {
   const fetchSmartKeywordsFn = useServerFn(getSmartKeywordsConfigServer);
   const fetchClientCompFolderFn = useServerFn(getClientComponentsFolderServer);
   const syncClientCompFn = useServerFn(syncReportClientComponentsServer);
+  const recordHorometroFn = useServerFn(recordHorometroFromReportServer);
+
+  const syncCriticalHorometro = (rep: WorkReport, reportId: string) => {
+    if (!rep.cliente?.trim() || !rep.horometro?.trim()) return;
+    const machineNames = [
+      rep.codigoMaquina || "",
+      ...(rep.maquinas ?? []).map((m) => m.codigoMaquina || ""),
+    ].filter(Boolean);
+    recordHorometroFn({
+      data: {
+        clientName: rep.cliente,
+        machineNames,
+        horometro: rep.horometro,
+        reportId,
+      },
+    })
+      .then((r) => {
+        if (r?.updated) {
+          qc.invalidateQueries({ queryKey: ["critical-components"] });
+          qc.invalidateQueries({ queryKey: ["active-critical-alerts"] });
+        }
+      })
+      .catch(() => {});
+  };
 
   const smartKeywordsQuery = useQuery({
     queryKey: ["smart-keywords-config"],
@@ -351,6 +376,7 @@ function Parte() {
             trabajos: currentR.trabajos ?? [],
           },
         }).catch(() => {});
+        syncCriticalHorometro(currentR, res.data.id);
       }
       if (isNew) {
         qc.invalidateQueries({ queryKey: ["work-reports"] });
@@ -534,6 +560,7 @@ function Parte() {
             trabajos: r!.trabajos ?? [],
           },
         }).catch(() => {});
+        syncCriticalHorometro(r!, res.data.id);
       }
       toast.success(isAlreadyClosed ? "Cambios guardados sin enviar" : "Borrador guardado");
       qc.invalidateQueries({ queryKey: ["work-reports"] });
@@ -627,6 +654,7 @@ function Parte() {
             trabajos: updatedReport.trabajos ?? [],
           },
         }).catch(() => {});
+        syncCriticalHorometro(updatedReport, savedId);
       }
       const rawSavedNum = res.data.user_number ?? res.data.number;
       const savedNum = formatReportNumber(creatorInitials, new Date(), rawSavedNum);
@@ -729,6 +757,7 @@ function Parte() {
             trabajos: r.trabajos ?? [],
           },
         }).catch(() => {});
+        syncCriticalHorometro(r, savedId);
       }
       lastSavedJsonRef.current = JSON.stringify(r);
       qc.invalidateQueries({ queryKey: ["work-reports"] });
@@ -930,6 +959,19 @@ function Parte() {
             </label>
             <Field label="Dirección" {...f("direccion")} />
             <Field label="Población (De)" required {...f("de")} />
+            <label className="block">
+              <span className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <Clock className="h-3.5 w-3.5 text-primary" /> Horómetro máquina / Weintek (h)
+              </span>
+              <Input
+                type="text"
+                inputMode="decimal"
+                placeholder="Ej. 3800"
+                value={r.horometro ?? ""}
+                onChange={(e) => set("horometro", e.target.value)}
+                disabled={locked}
+              />
+            </label>
             <div className="space-y-1.5">
               <Field label="Técnico" required {...f("tecnico")} />
               {!locked && !(showSecondWorker || Boolean(r.tecnico2?.trim()) || (r.dias2?.length ?? 0) > 0) && (

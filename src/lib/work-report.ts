@@ -29,6 +29,7 @@ export type WorkReport = {
   tipo?: "trabajo" | "taller";
   cliente: string; direccion: string; de: string; tecnico: string; tecnico2?: string; vehiculo: string;
   codigoMaquina: string; numSerie: string; maquinas?: MaquinaItem[];
+  horometro?: string;
   reparacion: string; suministro: string;
   materiales: string; instalacion: string;
   dias: Dia[]; dias2?: Dia[]; trabajos: Linea[]; materialesLista: Linea[];
@@ -57,6 +58,7 @@ export function emptyReport(tecnico = "", tipo: "trabajo" | "taller" = "trabajo"
     tipo,
     cliente: "", direccion: "", de: "", tecnico, tecnico2: "", vehiculo: "", codigoMaquina: "", numSerie: "",
     maquinas: [emptyMaquina()],
+    horometro: "",
     reparacion: "", suministro: "", materiales: "", instalacion: "",
     dias: [emptyDia()], dias2: [], trabajos: [emptyLinea()], materialesLista: [emptyLinea()],
     dietas: emptyDietas(),
@@ -84,6 +86,7 @@ export function normalizeReport(d: unknown): WorkReport {
     tipo: o.tipo === "taller" ? "taller" : "trabajo",
     direccion: o.direccion ?? "",
     tecnico2: o.tecnico2 ?? "",
+    horometro: o.horometro ?? "",
     maquinas,
     dias: o.dias?.length ? o.dias : base.dias,
     dias2: Array.isArray(o.dias2) ? o.dias2 : [],
