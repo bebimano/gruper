@@ -35,6 +35,8 @@ export interface CriticalComponentItem {
   notifyEmails?: string;
   notifyWhatsapp: boolean;
   whatsappPhone?: string;
+  /** IDs de usuarios del portal (profiles.id) autorizados a ver este componente en su pantalla principal */
+  visibleToUserIds?: string[];
   lastUpdatedAt: string;
   lastAlertSentAt?: string;
   history?: CriticalHoursReading[];
@@ -47,6 +49,14 @@ export interface CriticalComponentStatus {
   percentUsed: number;
   isWarning: boolean;
   isOverdue: boolean;
+}
+
+export function formatHoursHMS(hours: number): string {
+  const absSec = Math.max(0, Math.round(Math.abs(Number(hours) || 0) * 3600));
+  const h = Math.floor(absSec / 3600);
+  const m = Math.floor((absSec % 3600) / 60);
+  const s = absSec % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
 export function computeCriticalStatus(item: CriticalComponentItem): CriticalComponentStatus {
@@ -98,9 +108,9 @@ export function buildMaintenanceAlertMessage(item: CriticalComponentItem): strin
   const clientLabel = item.clientName ? ` (${item.clientName})` : "";
 
   if (st.isOverdue) {
-    return `${item.componentName}${machineLabel}${clientLabel} ha superado su vida útil por ${Math.abs(st.remainingHours)} h (Horómetro: ${item.currentHours} h / Cambio previsto: ${st.nextChangeAt} h)${mat}.`;
+    return `${item.componentName}${machineLabel}${clientLabel} ha superado su vida útil por ${formatHoursHMS(st.remainingHours)} (Horómetro: ${formatHoursHMS(item.currentHours)} / Cambio previsto: ${formatHoursHMS(st.nextChangeAt)})${mat}.`;
   }
-  return `${item.componentName}${machineLabel}${clientLabel} está a ${st.remainingHours} h del cambio (Horómetro: ${item.currentHours} h / Cambio previsto: ${st.nextChangeAt} h)${mat}.`;
+  return `${item.componentName}${machineLabel}${clientLabel} está a ${formatHoursHMS(st.remainingHours)} del cambio (Horómetro: ${formatHoursHMS(item.currentHours)} / Cambio previsto: ${formatHoursHMS(st.nextChangeAt)})${mat}.`;
 }
 
 export function buildWhatsAppUrl(phone: string | undefined, message: string): string {

@@ -169,6 +169,7 @@ const criticalItemSchema = z.object({
   notifyEmails: z.string().optional(),
   notifyWhatsapp: z.boolean(),
   whatsappPhone: z.string().optional(),
+  visibleToUserIds: z.array(z.string()).optional(),
   lastUpdatedAt: z.string(),
   lastAlertSentAt: z.string().optional(),
   history: z
@@ -427,9 +428,77 @@ export const getActiveCriticalAlertsServer = createServerFn({ method: "GET" })
       if (isAdmin || canReports) return true;
       const itClient = (it.clientName || "").trim().toLowerCase();
       return (
-        !!myUsername &&
-        !!itClient &&
-        (itClient === myUsername || itClient.includes(myUsername) || myUsername.includes(itClient))
+        (Array.isArray(it.visibleToUserIds) && it.visibleToUserIds.includes(context.userId)) ||
+        (!!myUsername &&
+          !!itClient &&
+          (itClient === myUsername || itClient.includes(myUsername) || myUsername.includes(itClient)))
       );
     });
+  });
+
+/**
+ * Admin: Lista todos los usuarios del portal (clientes y trabajadores) para elegir quién ve cada componente.
+ */
+export const listAllPortalUsersServer = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: adminRole } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (!adminRole) return [];
+
+    const { data: profiles } = await supabaseAdmin
+      .from("profiles")
+      .select("id, username")
+      .order("username");
+
+    return (profiles ?? []).map((p: any) => ({
+      id: p.id as string,
+      username: String(p.username || "").trim(),
+    }));
+  });
+
+/**
+ * Devuelve los componentes críticos visibles en la pantalla principal del usuario autenticado.
+ */
+export const getMyPortalCriticalComponentsServer = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const [{ data: row }, { data: roleRow }] = await Promise.all([
+      supabaseAdmin
+        .from("client_equipment")
+        .select("num_serie")
+        .eq("client_name", CRITICAL_KEY)
+        .limit(1)
+        .maybeSingle(),
+      supabaseAdmin
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", context.userId)
+        .eq("role", "admin")
+        .maybeSingle(),
+    ]);
+
+    const items = parseList((row as any)?.num_serie).filter((it) => it.enabled);
+    const isAdmin = !!roleRow;
+
+    if (isAdmin) {
+      // Admin ve los que tienen visibilidad asignada o todos si quiere supervisar
+      return items.filter(
+        (it) =>
+          !Array.isArray(it.visibleToUserIds) ||
+          it.visibleToUserIds.length === 0 ||
+          it.visibleToUserIds.includes(context.userId)
+      );
+    }
+
+    return items.filter(
+      (it) =>
+        Array.isArray(it.visibleToUserIds) && it.visibleToUserIds.includes(context.userId)
+    );
   });

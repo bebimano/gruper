@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Package,
+  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -26,12 +27,14 @@ import {
   getCriticalComponentsServer,
   saveCriticalComponentsServer,
   sendCriticalAlertEmailServer,
+  listAllPortalUsersServer,
 } from "@/lib/critical-components.functions";
 import {
   buildMaintenanceAlertMessage,
   buildWhatsAppUrl,
   computeCriticalStatus,
   CRITICAL_COMPONENT_PRESETS,
+  formatHoursHMS,
   getItemMaterials,
   type CriticalComponentItem,
   type CriticalMaterialItem,
@@ -43,11 +46,19 @@ export function CriticalComponentsAdmin() {
   const fetchItems = useServerFn(getCriticalComponentsServer);
   const saveItems = useServerFn(saveCriticalComponentsServer);
   const sendEmailFn = useServerFn(sendCriticalAlertEmailServer);
+  const fetchPortalUsers = useServerFn(listAllPortalUsersServer);
 
   const { data: serverItems, isLoading } = useQuery({
     queryKey: ["critical-components"],
     queryFn: () => fetchItems(),
   });
+
+  const portalUsersQuery = useQuery({
+    queryKey: ["all-portal-users"],
+    staleTime: 5 * 60 * 1000,
+    queryFn: () => fetchPortalUsers(),
+  });
+  const portalUsers = portalUsersQuery.data ?? [];
 
   const [draft, setDraft] = useState<CriticalComponentItem[] | null>(null);
   const [saving, setSaving] = useState(false);
@@ -360,16 +371,16 @@ export function CriticalComponentsAdmin() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
                     {st.isOverdue ? (
-                      <Badge className="bg-destructive text-destructive-foreground gap-1">
-                        <AlertTriangle className="h-3 w-3" /> Vencido (+{Math.abs(st.remainingHours)} h)
+                      <Badge className="bg-destructive text-destructive-foreground gap-1 font-mono">
+                        <AlertTriangle className="h-3 w-3" /> Vencido (+{formatHoursHMS(st.remainingHours)})
                       </Badge>
                     ) : st.isWarning ? (
-                      <Badge className="bg-amber-500 text-white gap-1">
-                        <AlertTriangle className="h-3 w-3" /> Faltan {st.remainingHours} h
+                      <Badge className="bg-amber-500 text-white gap-1 font-mono">
+                        <AlertTriangle className="h-3 w-3" /> Faltan {formatHoursHMS(st.remainingHours)}
                       </Badge>
                     ) : (
-                      <Badge variant="outline" className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 gap-1">
-                        <CheckCircle2 className="h-3 w-3" /> Faltan {st.remainingHours} h
+                      <Badge variant="outline" className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 gap-1 font-mono">
+                        <CheckCircle2 className="h-3 w-3" /> Faltan {formatHoursHMS(st.remainingHours)}
                       </Badge>
                     )}
                     <span className="font-bold text-sm text-foreground">
@@ -407,10 +418,10 @@ export function CriticalComponentsAdmin() {
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                     <span>
-                      Uso: <strong className="text-foreground">{st.hoursUsed} h</strong> / {item.lifespanHours} h ({st.percentUsed}%)
+                      Uso: <strong className="text-foreground font-mono">{formatHoursHMS(st.hoursUsed)}</strong> / <span className="font-mono">{formatHoursHMS(item.lifespanHours)}</span> ({st.percentUsed}%)
                     </span>
                     <span>
-                      Cambio previsto a las <strong className="text-foreground">{st.nextChangeAt} h</strong>
+                      Cambio previsto: <strong className="text-foreground font-mono">{formatHoursHMS(st.nextChangeAt)}</strong>
                     </span>
                   </div>
                   <div className="h-2.5 w-full rounded-full bg-muted overflow-hidden border border-border/50">
@@ -590,6 +601,42 @@ export function CriticalComponentsAdmin() {
                       className="bg-background h-9 text-xs sm:text-sm font-mono font-bold"
                     />
                   </label>
+                </div>
+
+                {/* Visibilidad en el portal por usuario */}
+                <div className="space-y-2 rounded-xl border border-primary/25 bg-primary/5 p-3">
+                  <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    <Users className="h-3.5 w-3.5 text-primary" /> ¿Qué usuarios pueden verlo en su pantalla principal?
+                  </span>
+                  {portalUsers.length === 0 ? (
+                    <p className="text-[11px] text-muted-foreground">No hay usuarios cargados todavía.</p>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {portalUsers.map((u) => {
+                        const visibleIds = item.visibleToUserIds ?? [];
+                        const selected = visibleIds.includes(u.id);
+                        return (
+                          <button
+                            key={u.id}
+                            type="button"
+                            onClick={() => {
+                              const nextIds = selected
+                                ? visibleIds.filter((id) => id !== u.id)
+                                : [...visibleIds, u.id];
+                              updateItem(item.id, { visibleToUserIds: nextIds });
+                            }}
+                            className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                              selected
+                                ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                                : "bg-background text-muted-foreground border-border hover:border-primary/50 hover:text-foreground"
+                            }`}
+                          >
+                            {u.username}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
                 {/* Canales de aviso: Pop-up, Correo y WhatsApp */}

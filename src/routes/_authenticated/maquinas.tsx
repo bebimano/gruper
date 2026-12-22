@@ -14,9 +14,19 @@ import {
   Activity,
   ClipboardList,
   History,
+  Gauge,
+  CheckCircle2,
+  Package,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/useRole";
+import { getMyPortalCriticalComponentsServer } from "@/lib/critical-components.functions";
+import {
+  computeCriticalStatus,
+  formatHoursHMS,
+  getItemMaterials,
+} from "@/lib/critical-components";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AboutLink } from "@/components/AboutLink";
 import { ContactLink } from "@/components/ContactLink";
@@ -44,7 +54,15 @@ export const Route = createFileRoute("/_authenticated/maquinas")({
 function Machines() {
   const me = useMe();
   const [historyMachine, setHistoryMachine] = useState<{ id: string; name: string } | null>(null);
+  const [showMachinesView, setShowMachinesView] = useState(false);
   const listDataMachines = useServerFn(listTelemetryMachines);
+  const fetchPortalCritical = useServerFn(getMyPortalCriticalComponentsServer);
+  const portalCritical = useQuery({
+    queryKey: ["my-portal-critical-components", me.data?.id],
+    enabled: !!me.data?.id,
+    staleTime: 60_000,
+    queryFn: () => fetchPortalCritical().catch(() => []),
+  });
   const dataMachines = useQuery({ queryKey: ["telemetry-machines"], enabled: !!me.data,
     queryFn: () => listDataMachines(), staleTime: 60_000, refetchInterval: 60_000 });
   const machines = useQuery({
@@ -187,8 +205,126 @@ function Machines() {
         </div>
       </section>
 
-      {/* Sección de máquinas con encuadre automático */}
-      <div className="mt-7 sm:mt-8 flex-1">
+      {/* Lista de componentes críticos con horas restantes (HH:MM:SS) si el usuario tiene elementos asignados */}
+      {(() => {
+        const critItems = portalCritical.data ?? [];
+        const hasCritical = critItems.length > 0;
+        const shouldShowMachinesSection = !hasCritical || showMachinesView;
+
+        return (
+          <>
+            {hasCritical && (
+              <section className="mt-6 sm:mt-7 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                    <Gauge className="h-3.5 w-3.5 text-primary" />
+                    Mantenimiento y vida útil ({critItems.length})
+                  </h2>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={showMachinesView ? "default" : "outline"}
+                    onClick={() => setShowMachinesView((v) => !v)}
+                    className="rounded-xl h-8 px-3 text-xs font-semibold gap-1.5 cursor-pointer"
+                  >
+                    <Monitor className="h-3.5 w-3.5" />
+                    <span>
+                      {showMachinesView
+                        ? "Ocultar máquinas"
+                        : `Ver máquinas (${machinesCount})`}
+                    </span>
+                  </Button>
+                </div>
+
+                {!showMachinesView && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {critItems.map((it) => {
+                      const st = computeCriticalStatus(it);
+                      const mats = getItemMaterials(it);
+                      const barColor = st.isOverdue
+                        ? "bg-destructive"
+                        : st.isWarning
+                          ? "bg-amber-500"
+                          : "bg-emerald-500";
+                      return (
+                        <div
+                          key={it.id}
+                          className={`rounded-2xl border p-4 shadow-xs space-y-2.5 ${
+                            st.isOverdue
+                              ? "border-destructive/50 bg-destructive/5"
+                              : st.isWarning
+                                ? "border-amber-500/50 bg-amber-500/5"
+                                : "border-border bg-card"
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="font-bold text-sm text-foreground truncate">
+                                {it.componentName}
+                              </p>
+                              <p className="text-xs text-muted-foreground truncate">
+                                {[it.machineName, it.clientName].filter(Boolean).join(" · ")}
+                              </p>
+                            </div>
+                            {st.isOverdue ? (
+                              <Badge className="bg-destructive text-destructive-foreground gap-1 font-mono text-[11px] shrink-0">
+                                <AlertTriangle className="h-3 w-3" /> +{formatHoursHMS(st.remainingHours)}
+                              </Badge>
+                            ) : st.isWarning ? (
+                              <Badge className="bg-amber-500 text-white gap-1 font-mono text-[11px] shrink-0">
+                                <AlertTriangle className="h-3 w-3" /> {formatHoursHMS(st.remainingHours)}
+                              </Badge>
+                            ) : (
+                              <Badge
+                                variant="outline"
+                                className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 gap-1 font-mono text-[11px] shrink-0"
+                              >
+                                <CheckCircle2 className="h-3 w-3" /> {formatHoursHMS(st.remainingHours)}
+                              </Badge>
+                            )}
+                          </div>
+
+                          <div className="space-y-1">
+                            <div className="flex justify-between text-[11px] text-muted-foreground font-mono">
+                              <span>
+                                Uso: {formatHoursHMS(st.hoursUsed)} / {formatHoursHMS(it.lifespanHours)}
+                              </span>
+                              <span className="font-bold text-foreground">{st.percentUsed}%</span>
+                            </div>
+                            <div className="h-2 w-full rounded-full bg-muted overflow-hidden border border-border/50">
+                              <div
+                                className={`h-full transition-all ${barColor}`}
+                                style={{ width: `${st.percentUsed}%` }}
+                              />
+                            </div>
+                          </div>
+
+                          {mats.length > 0 && (
+                            <div className="flex flex-wrap gap-1 pt-0.5">
+                              {mats.map((m, idx) => (
+                                <Badge
+                                  key={idx}
+                                  variant="outline"
+                                  className="text-[10px] gap-1 bg-background/80"
+                                >
+                                  <Package className="h-2.5 w-2.5 text-primary" />
+                                  {m.qty && m.qty !== "1" ? `${m.qty}x ` : ""}
+                                  {[m.code, m.name].filter(Boolean).join(" — ")}
+                                </Badge>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* Sección de máquinas con encuadre automático */}
+            {shouldShowMachinesSection && (
+              <div className="mt-7 sm:mt-8 flex-1">
         <div className="flex items-center justify-between mb-3 px-0.5">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             {machinesCount === 0 ? "Máquinas disponibles" : `Máquinas disponibles (${machinesCount})`}
@@ -291,6 +427,10 @@ function Machines() {
           </div>
         )}
       </div>
+            )}
+          </>
+        );
+      })()}
 
       <footer className="flex flex-col items-center gap-3 pt-8 pb-4">
         <AboutLink />

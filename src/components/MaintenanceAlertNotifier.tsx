@@ -22,6 +22,7 @@ import {
   buildMaintenanceAlertMessage,
   buildWhatsAppUrl,
   computeCriticalStatus,
+  formatHoursHMS,
   getItemMaterials,
   type CriticalComponentItem,
 } from "@/lib/critical-components";
@@ -119,8 +120,8 @@ export function MaintenanceAlertNotifier() {
               <p className="leading-snug">{msg}</p>
 
               <div className="space-y-1">
-                <div className="flex justify-between text-[11px] text-muted-foreground">
-                  <span>Uso: {st.hoursUsed} / {activeItem.lifespanHours} h</span>
+                <div className="flex justify-between text-[11px] text-muted-foreground font-mono">
+                  <span>Uso: {formatHoursHMS(st.hoursUsed)} / {formatHoursHMS(activeItem.lifespanHours)}</span>
                   <span className="font-bold">{st.percentUsed}%</span>
                 </div>
                 <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
