@@ -4,6 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   buildMaintenanceAlertMessage,
   computeCriticalStatus,
+  getItemMaterials,
   type CriticalComponentItem,
 } from "./critical-components";
 
@@ -39,9 +40,17 @@ async function sendAlertEmail(
   ]);
 
   const targetClient = (item.clientName || "").trim().toLowerCase();
-  const matchedContact = (contacts ?? []).find(
+  const exactContact = (contacts ?? []).find(
     (c: any) => String(c.name || "").trim().toLowerCase() === targetClient
   );
+  const matchedContact =
+    exactContact ||
+    (targetClient.length >= 3
+      ? (contacts ?? []).find((c: any) => {
+          const n = String(c.name || "").trim().toLowerCase();
+          return n.includes(targetClient) || targetClient.includes(n);
+        })
+      : undefined);
   const clientEmails = matchedContact?.email
     ? String(matchedContact.email)
         .split(/[,;\s]+/)
@@ -74,6 +83,14 @@ async function sendAlertEmail(
     ? `⚠️ URGENTE Mantenimiento vencido: ${item.componentName} — ${item.clientName || item.machineName}`
     : `🔧 Aviso mantenimiento preventivo (${st.remainingHours} h): ${item.componentName} — ${item.clientName || item.machineName}`;
 
+  const mats = getItemMaterials(item);
+  const matsLine =
+    mats.length > 0
+      ? `Materiales / Repuestos:\n${mats
+          .map((m) => `  - ${m.qty ? `${m.qty}x ` : ""}${[m.code, m.name].filter(Boolean).join(" — ")}`)
+          .join("\n")}`
+      : null;
+
   const bodyStr = [
     "Hola,",
     "",
@@ -82,9 +99,7 @@ async function sendAlertEmail(
     `Cliente: ${item.clientName || "—"}`,
     `Máquina: ${item.machineName || "—"}`,
     `Componente: ${item.componentName}`,
-    item.materialCode || item.materialName
-      ? `Material / Repuesto: ${[item.materialCode, item.materialName].filter(Boolean).join(" — ")}`
-      : null,
+    matsLine,
     `Horómetro actual: ${item.currentHours} h`,
     `Último cambio: ${item.lastResetHours} h`,
     `Vida útil configurada: ${item.lifespanHours} h`,
@@ -134,6 +149,15 @@ const criticalItemSchema = z.object({
   clientName: z.string(),
   machineName: z.string(),
   componentName: z.string().min(1),
+  materials: z
+    .array(
+      z.object({
+        code: z.string(),
+        name: z.string(),
+        qty: z.string().optional(),
+      })
+    )
+    .optional(),
   materialCode: z.string().optional(),
   materialName: z.string().optional(),
   lifespanHours: z.number().min(1),

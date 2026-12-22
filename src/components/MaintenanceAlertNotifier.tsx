@@ -22,6 +22,7 @@ import {
   buildMaintenanceAlertMessage,
   buildWhatsAppUrl,
   computeCriticalStatus,
+  getItemMaterials,
   type CriticalComponentItem,
 } from "@/lib/critical-components";
 
@@ -132,13 +133,20 @@ export function MaintenanceAlertNotifier() {
                 </div>
               </div>
 
-              {(activeItem.materialCode || activeItem.materialName) && (
-                <Badge variant="outline" className="text-[11px] gap-1 bg-primary/5 border-primary/25 text-primary">
-                  <Package className="h-3 w-3" />
-                  {[activeItem.materialCode, activeItem.materialName]
-                    .filter(Boolean)
-                    .join(" — ")}
-                </Badge>
+              {getItemMaterials(activeItem).length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {getItemMaterials(activeItem).map((m, idx) => (
+                    <Badge
+                      key={idx}
+                      variant="outline"
+                      className="text-[11px] gap-1 bg-primary/5 border-primary/25 text-primary"
+                    >
+                      <Package className="h-3 w-3" />
+                      {m.qty && m.qty !== "1" ? `${m.qty}x ` : ""}
+                      {[m.code, m.name].filter(Boolean).join(" — ")}
+                    </Badge>
+                  ))}
+                </div>
               )}
             </div>
           </DialogDescription>

@@ -32,7 +32,9 @@ import {
   buildWhatsAppUrl,
   computeCriticalStatus,
   CRITICAL_COMPONENT_PRESETS,
+  getItemMaterials,
   type CriticalComponentItem,
+  type CriticalMaterialItem,
 } from "@/lib/critical-components";
 
 export function CriticalComponentsAdmin() {
@@ -59,19 +61,74 @@ export function CriticalComponentsAdmin() {
   }, [serverItems, draft]);
 
   const items = draft ?? serverItems ?? [];
-  const clientNames = (contacts.data ?? []).map((c) => c.name).filter(Boolean);
+  const clientContacts = contacts.data ?? [];
+  const clientNames = clientContacts.map((c) => c.name).filter(Boolean);
+
+  const findClientEmail = (name: string): string => {
+    const norm = (name || "").trim().toLowerCase();
+    if (!norm) return "";
+    const exact = clientContacts.find((c) => c.name.trim().toLowerCase() === norm);
+    if (exact?.email) return exact.email;
+    if (norm.length >= 3) {
+      const partial = clientContacts.find((c) => {
+        const cn = c.name.trim().toLowerCase();
+        return cn.includes(norm) || norm.includes(cn);
+      });
+      if (partial?.email) return partial.email;
+    }
+    return "";
+  };
+
+  const getEditableMaterials = (item: CriticalComponentItem): CriticalMaterialItem[] => {
+    if (Array.isArray(item.materials)) return item.materials;
+    if (item.materialCode?.trim() || item.materialName?.trim()) {
+      return [{ code: item.materialCode ?? "", name: item.materialName ?? "", qty: "1" }];
+    }
+    return [];
+  };
+
+  const addMaterialRow = (item: CriticalComponentItem) => {
+    const next = [...getEditableMaterials(item), { code: "", name: "", qty: "1" }];
+    updateItem(item.id, { materials: next });
+  };
+
+  const updateMaterialRow = (
+    item: CriticalComponentItem,
+    idx: number,
+    patch: Partial<CriticalMaterialItem>
+  ) => {
+    const curr = [...getEditableMaterials(item)];
+    curr[idx] = { ...(curr[idx] ?? { code: "", name: "", qty: "1" }), ...patch };
+    updateItem(item.id, {
+      materials: curr,
+      materialCode: curr[0]?.code ?? "",
+      materialName: curr[0]?.name ?? "",
+    });
+  };
+
+  const removeMaterialRow = (item: CriticalComponentItem, idx: number) => {
+    const curr = getEditableMaterials(item).filter((_, i) => i !== idx);
+    updateItem(item.id, {
+      materials: curr,
+      materialCode: curr[0]?.code ?? "",
+      materialName: curr[0]?.name ?? "",
+    });
+  };
 
   const addItem = (preset?: {
     name: string;
     lifespanHours: number;
     warningThresholdHours: number;
   }) => {
+    const initialClient = filterClient !== "all" ? filterClient : clientNames[0] || "";
+    const autoEmail = findClientEmail(initialClient);
     const newItem: CriticalComponentItem = {
       id: `crit-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
       enabled: true,
-      clientName: filterClient !== "all" ? filterClient : clientNames[0] || "",
+      clientName: initialClient,
       machineName: "",
       componentName: preset?.name || "",
+      materials: [],
       materialCode: "",
       materialName: "",
       lifespanHours: preset?.lifespanHours || 4000,
@@ -80,7 +137,7 @@ export function CriticalComponentsAdmin() {
       warningThresholdHours: preset?.warningThresholdHours || 200,
       notifyPopup: true,
       notifyEmail: true,
-      notifyEmails: "",
+      notifyEmails: autoEmail,
       notifyWhatsapp: false,
       whatsappPhone: "",
       lastUpdatedAt: new Date().toISOString(),
@@ -372,7 +429,14 @@ export function CriticalComponentsAdmin() {
                       list={`crit-clients-${item.id}`}
                       placeholder="Elegir cliente…"
                       value={item.clientName}
-                      onChange={(e) => updateItem(item.id, { clientName: e.target.value })}
+                      onChange={(e) => {
+                        const nextClient = e.target.value;
+                        const autoEmail = findClientEmail(nextClient);
+                        updateItem(item.id, {
+                          clientName: nextClient,
+                          ...(autoEmail ? { notifyEmails: autoEmail } : {}),
+                        });
+                      }}
                       className="bg-background h-9 text-xs sm:text-sm"
                     />
                     <datalist id={`crit-clients-${item.id}`}>
@@ -403,33 +467,75 @@ export function CriticalComponentsAdmin() {
                   </label>
                 </div>
 
-                {/* Material / Repuesto opcional del stock */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-xl border border-border/70 bg-background/60 p-3">
-                  <div className="space-y-1">
-                    <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
-                      <Package className="h-3.5 w-3.5 text-primary" /> Material / Repuesto (opcional)
+                {/* Múltiples materiales / repuestos del stock */}
+                <div className="space-y-2.5 rounded-xl border border-border/70 bg-background/60 p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
+                      <Package className="h-3.5 w-3.5 text-primary" /> Materiales / Repuestos ({getEditableMaterials(item).length})
                     </span>
-                    <MaterialPicker
-                      value={item.materialCode ?? ""}
-                      placeholder="Ref. material (opcional)"
-                      onChange={(v) => updateItem(item.id, { materialCode: v })}
-                      onPick={(m) =>
-                        updateItem(item.id, {
-                          materialCode: m.codigo,
-                          materialName: m.descripcion,
-                        })
-                      }
-                    />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => addMaterialRow(item)}
+                      className="h-7 px-2.5 text-[11px] font-semibold rounded-lg gap-1 hover:border-primary/50 hover:text-primary cursor-pointer"
+                    >
+                      <Plus className="h-3 w-3" /> Añadir repuesto
+                    </Button>
                   </div>
-                  <label className="block space-y-1">
-                    <span className="text-xs font-semibold text-muted-foreground">Descripción repuesto (opcional)</span>
-                    <Input
-                      placeholder="Opcional si lleva material asociado"
-                      value={item.materialName ?? ""}
-                      onChange={(e) => updateItem(item.id, { materialName: e.target.value })}
-                      className="bg-background h-9 text-xs sm:text-sm"
-                    />
-                  </label>
+
+                  {getEditableMaterials(item).length === 0 ? (
+                    <p className="text-[11px] text-muted-foreground">
+                      Sin repuestos asociados. Pulsa <strong>+ Añadir repuesto</strong> para añadir uno o varios elementos.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {getEditableMaterials(item).map((mat, mIdx) => (
+                        <div
+                          key={mIdx}
+                          className="grid grid-cols-1 sm:grid-cols-[10rem_1fr_4.5rem_auto] gap-2 items-center"
+                        >
+                          <MaterialPicker
+                            value={mat.code}
+                            placeholder="Ref. material"
+                            onChange={(v) => updateMaterialRow(item, mIdx, { code: v })}
+                            onPick={(m) =>
+                              updateMaterialRow(item, mIdx, {
+                                code: m.codigo,
+                                name: m.descripcion,
+                              })
+                            }
+                          />
+                          <Input
+                            placeholder="Descripción del repuesto"
+                            value={mat.name}
+                            onChange={(e) =>
+                              updateMaterialRow(item, mIdx, { name: e.target.value })
+                            }
+                            className="bg-background h-9 text-xs"
+                          />
+                          <Input
+                            placeholder="Cant."
+                            value={mat.qty ?? "1"}
+                            onChange={(e) =>
+                              updateMaterialRow(item, mIdx, { qty: e.target.value })
+                            }
+                            className="bg-background h-9 text-xs text-center font-mono"
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeMaterialRow(item, mIdx)}
+                            aria-label="Quitar repuesto"
+                            className="h-8 w-8 text-muted-foreground hover:text-destructive cursor-pointer shrink-0"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
                 {/* Contadores de horas */}
@@ -508,14 +614,24 @@ export function CriticalComponentsAdmin() {
                         onCheckedChange={(v) => updateItem(item.id, { notifyEmail: v })}
                       />
                     </label>
-                    {item.notifyEmail && (
-                      <Input
-                        placeholder="Correos extra (opc., sep. por coma)"
-                        value={item.notifyEmails ?? ""}
-                        onChange={(e) => updateItem(item.id, { notifyEmails: e.target.value })}
-                        className="h-8 text-[11px] bg-card"
-                      />
-                    )}
+                    {item.notifyEmail && (() => {
+                      const dbEmail = findClientEmail(item.clientName);
+                      return (
+                        <div className="space-y-1">
+                          {dbEmail && (
+                            <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium truncate">
+                              BD cliente: {dbEmail}
+                            </p>
+                          )}
+                          <Input
+                            placeholder={dbEmail || "Correos extra (sep. por coma)"}
+                            value={item.notifyEmails ?? ""}
+                            onChange={(e) => updateItem(item.id, { notifyEmails: e.target.value })}
+                            className="h-8 text-[11px] bg-card"
+                          />
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <div className="rounded-xl border border-border/70 bg-background p-2.5 space-y-1.5">

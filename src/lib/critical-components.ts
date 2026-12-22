@@ -5,13 +5,21 @@ export interface CriticalHoursReading {
   reportId?: string;
 }
 
+export interface CriticalMaterialItem {
+  code: string;
+  name: string;
+  qty?: string;
+}
+
 export interface CriticalComponentItem {
   id: string;
   enabled: boolean;
   clientName: string;
   machineName: string;
   componentName: string;
-  /** Opcional: material/repuesto del catálogo de stock */
+  /** Lista de materiales / repuestos del catálogo de stock */
+  materials?: CriticalMaterialItem[];
+  /** Compatibilidad con registros anteriores de un único material */
   materialCode?: string;
   materialName?: string;
   /** Vida útil fija en horas (p. ej. 4000 u 8000) */
@@ -64,11 +72,27 @@ export function computeCriticalStatus(item: CriticalComponentItem): CriticalComp
   };
 }
 
+export function getItemMaterials(item: CriticalComponentItem): CriticalMaterialItem[] {
+  if (Array.isArray(item.materials) && item.materials.length > 0) {
+    return item.materials.filter((m) => m.code?.trim() || m.name?.trim());
+  }
+  if (item.materialCode?.trim() || item.materialName?.trim()) {
+    return [{ code: item.materialCode ?? "", name: item.materialName ?? "", qty: "1" }];
+  }
+  return [];
+}
+
 export function buildMaintenanceAlertMessage(item: CriticalComponentItem): string {
   const st = computeCriticalStatus(item);
+  const mats = getItemMaterials(item);
   const mat =
-    item.materialCode || item.materialName
-      ? ` · Repuesto: ${[item.materialCode, item.materialName].filter(Boolean).join(" — ")}`
+    mats.length > 0
+      ? ` · Repuestos: ${mats
+          .map((m) => {
+            const label = [m.code, m.name].filter(Boolean).join(" — ");
+            return m.qty && m.qty !== "1" ? `${m.qty}x ${label}` : label;
+          })
+          .join(", ")}`
       : "";
   const machineLabel = item.machineName ? ` de la máquina ${item.machineName}` : "";
   const clientLabel = item.clientName ? ` (${item.clientName})` : "";
