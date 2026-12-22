@@ -37,6 +37,12 @@ export interface CriticalComponentItem {
   whatsappPhone?: string;
   /** IDs de usuarios del portal (profiles.id) autorizados a ver este componente en su pantalla principal */
   visibleToUserIds?: string[];
+  /** Detalles o notas escritas en Admin para mostrar al cliente al pulsar en el elemento */
+  details?: string;
+  /** Estado del temporizador automático de cuenta atrás en tiempo real */
+  timerRunning?: boolean;
+  timerStartedAt?: string;
+  timerElapsedSeconds?: number;
   lastUpdatedAt: string;
   lastAlertSentAt?: string;
   history?: CriticalHoursReading[];
@@ -59,21 +65,31 @@ export function formatHoursHMS(hours: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
-export function computeCriticalStatus(item: CriticalComponentItem): CriticalComponentStatus {
+export function computeCriticalStatus(
+  item: CriticalComponentItem,
+  nowMs: number = Date.now()
+): CriticalComponentStatus {
   const lifespan = Math.max(1, Number(item.lifespanHours) || 0);
   const reset = Math.max(0, Number(item.lastResetHours) || 0);
-  const current = Math.max(0, Number(item.currentHours) || 0);
+  const baseCurrent = Math.max(0, Number(item.currentHours) || 0);
   const threshold = Math.max(0, Number(item.warningThresholdHours) || 0);
+
+  const runningSec =
+    item.timerRunning && item.timerStartedAt
+      ? Math.max(0, (nowMs - Date.parse(item.timerStartedAt)) / 1000)
+      : 0;
+  const totalTimerSec = Math.max(0, Number(item.timerElapsedSeconds) || 0) + runningSec;
+  const current = baseCurrent + totalTimerSec / 3600;
 
   const hoursUsed = Math.max(0, current - reset);
   const nextChangeAt = reset + lifespan;
-  const remainingHours = Math.round((nextChangeAt - current) * 10) / 10;
+  const remainingHours = nextChangeAt - current;
   const percentUsed = Math.min(100, Math.max(0, Math.round((hoursUsed / lifespan) * 100)));
   const isOverdue = remainingHours <= 0;
   const isWarning = isOverdue || remainingHours <= threshold;
 
   return {
-    hoursUsed: Math.round(hoursUsed * 10) / 10,
+    hoursUsed,
     nextChangeAt,
     remainingHours,
     percentUsed,

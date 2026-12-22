@@ -15,10 +15,13 @@ import {
   CheckCircle2,
   Package,
   Users,
+  Play,
+  Pause,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { MaterialPicker } from "@/components/MaterialPicker";
@@ -28,6 +31,7 @@ import {
   saveCriticalComponentsServer,
   sendCriticalAlertEmailServer,
   listAllPortalUsersServer,
+  controlCriticalTimerServer,
 } from "@/lib/critical-components.functions";
 import {
   buildMaintenanceAlertMessage,
@@ -47,6 +51,9 @@ export function CriticalComponentsAdmin() {
   const saveItems = useServerFn(saveCriticalComponentsServer);
   const sendEmailFn = useServerFn(sendCriticalAlertEmailServer);
   const fetchPortalUsers = useServerFn(listAllPortalUsersServer);
+  const controlTimerFn = useServerFn(controlCriticalTimerServer);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
+  const [timerBusyId, setTimerBusyId] = useState<string | null>(null);
 
   const { data: serverItems, isLoading } = useQuery({
     queryKey: ["critical-components"],
@@ -72,6 +79,53 @@ export function CriticalComponentsAdmin() {
   }, [serverItems, draft]);
 
   const items = draft ?? serverItems ?? [];
+  const hasAnyRunningTimer = items.some((x) => x.timerRunning);
+
+  useEffect(() => {
+    if (!hasAnyRunningTimer) return;
+    const t = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [hasAnyRunningTimer]);
+
+  const handleTimerAction = async (
+    item: CriticalComponentItem,
+    action: "start" | "pause" | "reset"
+  ) => {
+    if (
+      action === "reset" &&
+      !confirm(
+        `¿Reiniciar el contador de "${item.componentName || "este componente"}"?`
+      )
+    ) {
+      return;
+    }
+    setTimerBusyId(item.id);
+    try {
+      const res = await controlTimerFn({ data: { id: item.id, action } });
+      if (res?.item) {
+        setDraft((prev) =>
+          (prev ?? items).map((x) => (x.id === item.id ? res.item! : x))
+        );
+      }
+      qc.invalidateQueries({ queryKey: ["critical-components"] });
+      qc.invalidateQueries({ queryKey: ["my-portal-critical-components"] });
+      qc.invalidateQueries({ queryKey: ["active-critical-alerts"] });
+      toast.success(
+        action === "start"
+          ? "Cuenta atrás iniciada"
+          : action === "pause"
+            ? "Cuenta atrás pausada"
+            : "Contador reiniciado"
+      );
+    } catch (e: any) {
+      toast.error(
+        e?.message ||
+          "Guarda primero los cambios si acabas de añadir este componente"
+      );
+    } finally {
+      setTimerBusyId(null);
+    }
+  };
   const clientContacts = contacts.data ?? [];
   const clientNames = clientContacts.map((c) => c.name).filter(Boolean);
 
@@ -347,7 +401,7 @@ export function CriticalComponentsAdmin() {
       ) : (
         <div className="space-y-4">
           {filteredItems.map((item) => {
-            const st = computeCriticalStatus(item);
+            const st = computeCriticalStatus(item, nowTick);
             const barColor = st.isOverdue
               ? "bg-destructive"
               : st.isWarning
@@ -431,6 +485,20 @@ export function CriticalComponentsAdmin() {
                     />
                   </div>
                 </div>
+
+                {/* Detalles / notas visibles para el cliente al pulsar el elemento */}
+                <label className="block space-y-1">
+                  <span className="text-xs font-semibold text-muted-foreground">
+                    Detalles / observaciones para el cliente (se muestran en el pop-up al pulsar)
+                  </span>
+                  <Textarea
+                    rows={2}
+                    placeholder="Ej. Próxima revisión recomendada, instrucciones, repuestos a tener listos…"
+                    value={item.details ?? ""}
+                    onChange={(e) => updateItem(item.id, { details: e.target.value })}
+                    className="bg-background text-xs sm:text-sm min-h-14"
+                  />
+                </label>
 
                 {/* Datos principales */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -702,18 +770,57 @@ export function CriticalComponentsAdmin() {
                   </div>
                 </div>
 
-                {/* Acciones rápidas */}
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-border/60">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleResetReplacement(item)}
-                    className="h-8 rounded-lg text-xs gap-1.5 cursor-pointer"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5 text-primary" />
-                    Registrar cambio (reiniciar)
-                  </Button>
+                {/* Acciones rápidas: Empezar / Pausar / Reiniciar + Avisos */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/60">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {!item.timerRunning ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        disabled={timerBusyId === item.id}
+                        onClick={() => handleTimerAction(item, "start")}
+                        className="h-8 rounded-lg text-xs font-semibold gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+                      >
+                        <Play className="h-3.5 w-3.5" />
+                        Empezar a descontar
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={timerBusyId === item.id}
+                        onClick={() => handleTimerAction(item, "pause")}
+                        className="h-8 rounded-lg text-xs font-semibold gap-1.5 border-amber-500/50 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 cursor-pointer"
+                      >
+                        <Pause className="h-3.5 w-3.5" />
+                        Pausar
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={timerBusyId === item.id}
+                      onClick={() => handleTimerAction(item, "reset")}
+                      className="h-8 rounded-lg text-xs gap-1.5 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5 text-primary" />
+                      Reiniciar
+                    </Button>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleResetReplacement(item)}
+                      className="h-8 rounded-lg text-xs gap-1.5 cursor-pointer"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5 text-primary" />
+                      Registrar cambio
+                    </Button>
                   {item.notifyEmail && (
                     <Button
                       type="button"
@@ -743,6 +850,7 @@ export function CriticalComponentsAdmin() {
                       Avisar por WhatsApp
                     </Button>
                   )}
+                  </div>
                 </div>
 
                 {/* Historial de horómetro */}

@@ -170,6 +170,10 @@ const criticalItemSchema = z.object({
   notifyWhatsapp: z.boolean(),
   whatsappPhone: z.string().optional(),
   visibleToUserIds: z.array(z.string()).optional(),
+  details: z.string().optional(),
+  timerRunning: z.boolean().optional(),
+  timerStartedAt: z.string().optional(),
+  timerElapsedSeconds: z.number().optional(),
   lastUpdatedAt: z.string(),
   lastAlertSentAt: z.string().optional(),
   history: z
@@ -246,6 +250,88 @@ export const saveCriticalComponentsServer = createServerFn({ method: "POST" })
 
     await persistList(supabaseAdmin, data.items as CriticalComponentItem[]);
     return { ok: true };
+  });
+
+/**
+ * Admin: Inicia, pausa o reinicia el descuento automático de tiempo de un componente crítico.
+ */
+export const controlCriticalTimerServer = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z
+      .object({
+        id: z.string().min(1),
+        action: z.enum(["start", "pause", "reset"]),
+      })
+      .parse(d)
+  )
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: adminRole } = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (!adminRole) throw new Error("No autorizado");
+
+    const { data: row } = await supabaseAdmin
+      .from("client_equipment")
+      .select("num_serie")
+      .eq("client_name", CRITICAL_KEY)
+      .limit(1)
+      .maybeSingle();
+
+    const items = parseList((row as any)?.num_serie);
+    const idx = items.findIndex((x) => x.id === data.id);
+    if (idx === -1) throw new Error("Componente crítico no encontrado");
+
+    const curr = items[idx]!;
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const runningSec =
+      curr.timerRunning && curr.timerStartedAt
+        ? Math.max(0, (nowMs - Date.parse(curr.timerStartedAt)) / 1000)
+        : 0;
+    const accumulated = Math.max(0, Number(curr.timerElapsedSeconds) || 0) + runningSec;
+
+    if (data.action === "start") {
+      items[idx] = {
+        ...curr,
+        timerRunning: true,
+        timerStartedAt: nowIso,
+        timerElapsedSeconds: Math.max(0, Number(curr.timerElapsedSeconds) || 0),
+        lastUpdatedAt: nowIso,
+      };
+    } else if (data.action === "pause") {
+      items[idx] = {
+        ...curr,
+        timerRunning: false,
+        timerStartedAt: undefined,
+        timerElapsedSeconds: accumulated,
+        lastUpdatedAt: nowIso,
+      };
+    } else {
+      items[idx] = {
+        ...curr,
+        timerRunning: false,
+        timerStartedAt: undefined,
+        timerElapsedSeconds: 0,
+        lastResetHours: curr.currentHours,
+        lastUpdatedAt: nowIso,
+        history: [
+          ...(curr.history ?? []),
+          {
+            date: nowIso,
+            hours: curr.currentHours,
+            note: "Contador reiniciado",
+          },
+        ],
+      };
+    }
+
+    await persistList(supabaseAdmin, items);
+    return { ok: true, item: items[idx] };
   });
 
 /**

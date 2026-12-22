@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -17,6 +17,9 @@ import {
   Gauge,
   CheckCircle2,
   Package,
+  Play,
+  Pause,
+  Clock,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/useRole";
@@ -25,9 +28,18 @@ import {
   computeCriticalStatus,
   formatHoursHMS,
   getItemMaterials,
+  type CriticalComponentItem,
 } from "@/lib/critical-components";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { AboutLink } from "@/components/AboutLink";
 import { ContactLink } from "@/components/ContactLink";
 import { IndustrialHmiIcon } from "@/components/IndustrialHmiIcon";
@@ -55,6 +67,8 @@ function Machines() {
   const me = useMe();
   const [historyMachine, setHistoryMachine] = useState<{ id: string; name: string } | null>(null);
   const [showMachinesView, setShowMachinesView] = useState(false);
+  const [selectedCritical, setSelectedCritical] = useState<CriticalComponentItem | null>(null);
+  const [critTick, setCritTick] = useState<number>(() => Date.now());
   const listDataMachines = useServerFn(listTelemetryMachines);
   const fetchPortalCritical = useServerFn(getMyPortalCriticalComponentsServer);
   const portalCritical = useQuery({
@@ -63,6 +77,14 @@ function Machines() {
     staleTime: 60_000,
     queryFn: () => fetchPortalCritical().catch(() => []),
   });
+
+  const hasRunningCriticalTimer = (portalCritical.data ?? []).some((x) => x.timerRunning);
+  useEffect(() => {
+    if (!hasRunningCriticalTimer) return;
+    setCritTick(Date.now());
+    const id = window.setInterval(() => setCritTick(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [hasRunningCriticalTimer]);
   const dataMachines = useQuery({ queryKey: ["telemetry-machines"], enabled: !!me.data,
     queryFn: () => listDataMachines(), staleTime: 60_000, refetchInterval: 60_000 });
   const machines = useQuery({
@@ -239,7 +261,7 @@ function Machines() {
                 {!showMachinesView && (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {critItems.map((it) => {
-                      const st = computeCriticalStatus(it);
+                      const st = computeCriticalStatus(it, critTick);
                       const mats = getItemMaterials(it);
                       const barColor = st.isOverdue
                         ? "bg-destructive"
@@ -247,19 +269,21 @@ function Machines() {
                           ? "bg-amber-500"
                           : "bg-emerald-500";
                       return (
-                        <div
+                        <button
                           key={it.id}
-                          className={`rounded-2xl border p-4 shadow-xs space-y-2.5 ${
+                          type="button"
+                          onClick={() => setSelectedCritical(it)}
+                          className={`group w-full text-left rounded-2xl border p-4 shadow-xs space-y-2.5 transition-all cursor-pointer hover:shadow-md hover:-translate-y-0.5 active:scale-[0.99] ${
                             st.isOverdue
-                              ? "border-destructive/50 bg-destructive/5"
+                              ? "border-destructive/50 bg-destructive/5 hover:border-destructive/80"
                               : st.isWarning
-                                ? "border-amber-500/50 bg-amber-500/5"
-                                : "border-border bg-card"
+                                ? "border-amber-500/50 bg-amber-500/5 hover:border-amber-500/80"
+                                : "border-border bg-card hover:border-primary/60"
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
-                              <p className="font-bold text-sm text-foreground truncate">
+                              <p className="font-bold text-sm text-foreground group-hover:text-primary transition-colors truncate">
                                 {it.componentName}
                               </p>
                               <p className="text-xs text-muted-foreground truncate">
@@ -314,7 +338,30 @@ function Machines() {
                               ))}
                             </div>
                           )}
-                        </div>
+
+                          <div className="flex items-center justify-between gap-2 pt-1 border-t border-border/40 text-[11px]">
+                            <span
+                              className={`inline-flex items-center gap-1 font-medium ${
+                                it.timerRunning
+                                  ? "text-emerald-600 dark:text-emerald-400"
+                                  : "text-muted-foreground"
+                              }`}
+                            >
+                              {it.timerRunning ? (
+                                <>
+                                  <Play className="h-3 w-3 fill-current" /> En marcha
+                                </>
+                              ) : (
+                                <>
+                                  <Pause className="h-3 w-3" /> En pausa
+                                </>
+                              )}
+                            </span>
+                            <span className="inline-flex items-center gap-1 font-semibold text-primary group-hover:translate-x-0.5 transition-transform">
+                              Ver detalles <ChevronRight className="h-3 w-3" />
+                            </span>
+                          </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -441,6 +488,158 @@ function Machines() {
         machine={historyMachine}
         onClose={() => setHistoryMachine(null)}
       />
+
+      <Dialog
+        open={!!selectedCritical}
+        onOpenChange={(open) => {
+          if (!open) setSelectedCritical(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-lg rounded-2xl border-border bg-card text-foreground">
+          {selectedCritical && (() => {
+            const st = computeCriticalStatus(selectedCritical, critTick);
+            const mats = getItemMaterials(selectedCritical);
+            const barColor = st.isOverdue
+              ? "bg-destructive"
+              : st.isWarning
+                ? "bg-amber-500"
+                : "bg-emerald-500";
+            return (
+              <>
+                <DialogHeader className="space-y-1.5 text-left">
+                  <div className="flex items-start justify-between gap-3 pr-6">
+                    <div className="min-w-0">
+                      <DialogTitle className="text-lg font-bold text-foreground">
+                        {selectedCritical.componentName}
+                      </DialogTitle>
+                      <DialogDescription className="text-xs text-muted-foreground mt-0.5">
+                        {[selectedCritical.machineName, selectedCritical.clientName]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </DialogDescription>
+                    </div>
+                  </div>
+                </DialogHeader>
+
+                <div className="space-y-4 py-1">
+                  {/* Estado y cuenta atrás */}
+                  <div
+                    className={`rounded-xl border p-3.5 space-y-2.5 ${
+                      st.isOverdue
+                        ? "border-destructive/40 bg-destructive/5"
+                        : st.isWarning
+                          ? "border-amber-500/40 bg-amber-500/5"
+                          : "border-emerald-500/30 bg-emerald-500/5"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        {st.isOverdue ? (
+                          <Badge className="bg-destructive text-destructive-foreground gap-1 font-mono text-xs px-2.5 py-1">
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                            Vencido +{formatHoursHMS(st.remainingHours)}
+                          </Badge>
+                        ) : st.isWarning ? (
+                          <Badge className="bg-amber-500 text-white gap-1 font-mono text-xs px-2.5 py-1">
+                            <AlertTriangle className="h-3.5 w-3.5" />
+                            Faltan {formatHoursHMS(st.remainingHours)}
+                          </Badge>
+                        ) : (
+                          <Badge
+                            variant="outline"
+                            className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 gap-1 font-mono text-xs px-2.5 py-1"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Faltan {formatHoursHMS(st.remainingHours)}
+                          </Badge>
+                        )}
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                          selectedCritical.timerRunning
+                            ? "text-emerald-600 dark:text-emerald-400"
+                            : "text-muted-foreground"
+                        }`}
+                      >
+                        {selectedCritical.timerRunning ? (
+                          <>
+                            <Play className="h-3.5 w-3.5 fill-current" /> Descontando en vivo
+                          </>
+                        ) : (
+                          <>
+                            <Pause className="h-3.5 w-3.5" /> En pausa
+                          </>
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-xs text-muted-foreground font-mono">
+                        <span>
+                          Uso: {formatHoursHMS(st.hoursUsed)} / {formatHoursHMS(selectedCritical.lifespanHours)}
+                        </span>
+                        <span className="font-bold text-foreground">{st.percentUsed}%</span>
+                      </div>
+                      <div className="h-2.5 w-full rounded-full bg-muted overflow-hidden border border-border/50">
+                        <div
+                          className={`h-full transition-all ${barColor}`}
+                          style={{ width: `${st.percentUsed}%` }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Detalles / observaciones del administrador */}
+                  <div className="space-y-1.5">
+                    <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                      <Clock className="h-3.5 w-3.5 text-primary" />
+                      Detalles y observaciones
+                    </h4>
+                    <div className="rounded-xl border border-border bg-muted/40 p-3.5 text-sm text-foreground leading-relaxed whitespace-pre-wrap">
+                      {selectedCritical.details?.trim()
+                        ? selectedCritical.details.trim()
+                        : "Sin observaciones adicionales registradas para este elemento."}
+                    </div>
+                  </div>
+
+                  {/* Materiales / Repuestos */}
+                  {mats.length > 0 && (
+                    <div className="space-y-1.5">
+                      <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                        <Package className="h-3.5 w-3.5 text-primary" />
+                        Materiales / Repuestos ({mats.length})
+                      </h4>
+                      <div className="flex flex-wrap gap-1.5">
+                        {mats.map((m, idx) => (
+                          <Badge
+                            key={idx}
+                            variant="outline"
+                            className="text-xs gap-1.5 bg-background px-2.5 py-1 text-foreground border-border"
+                          >
+                            <Package className="h-3 w-3 text-primary" />
+                            {m.qty && m.qty !== "1" ? `${m.qty}x ` : ""}
+                            {[m.code, m.name].filter(Boolean).join(" — ")}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <DialogFooter>
+                  <Button
+                    type="button"
+                    onClick={() => setSelectedCritical(null)}
+                    className="w-full sm:w-auto rounded-xl font-semibold cursor-pointer"
+                  >
+                    Cerrar
+                  </Button>
+                </DialogFooter>
+              </>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }
