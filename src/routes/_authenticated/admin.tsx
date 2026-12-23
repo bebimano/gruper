@@ -181,9 +181,9 @@ function Admin() {
   if (me.isLoading) return null;
   if (!hasAdminOrExtra) return <p className="p-8 text-center text-muted-foreground">No autorizado</p>;
   return (
-    <main className="min-h-screen bg-hero px-4 sm:px-6 md:px-8 safe-top safe-bottom max-w-5xl w-full mx-auto pb-12">
+    <main className="min-h-screen bg-hero px-4 sm:px-6 lg:px-8 safe-top safe-bottom max-w-[1600px] w-full mx-auto pb-24 lg:pb-12">
       <header className="flex items-center justify-between py-3">
-        <img src={logo.url} alt="Gruper" width={1076} height={343} className="h-9 sm:h-11 w-auto" />
+        <img src={logo.url} alt="Gruper" width={1076} height={343} className="h-9 sm:h-11 w-auto lg:hidden" />
         <div className="flex items-center gap-2">
           <SettingsDropdown activeTab={resolvedTab} onTabSelect={handleTabChange} />
           <Button

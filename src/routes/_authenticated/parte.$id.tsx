@@ -821,7 +821,7 @@ function Parte() {
   );
 
   return (
-    <main className="min-h-screen px-4 sm:px-6 md:px-8 safe-top pb-32 max-w-4xl lg:max-w-5xl w-full mx-auto">
+    <main className="min-h-screen px-4 sm:px-6 lg:px-8 safe-top pb-32 max-w-[1440px] w-full mx-auto">
       <header className="flex items-center justify-between py-3 print:hidden">
         <Link
           to="/partes"
@@ -1320,7 +1320,7 @@ function Parte() {
       </fieldset>
 
       <div className="fixed inset-x-0 bottom-0 border-t border-border bg-background/95 backdrop-blur px-4 sm:px-6 md:px-8 py-3 safe-bottom print:hidden">
-        <div className="mx-auto max-w-4xl lg:max-w-5xl">
+        <div className="mx-auto max-w-[1440px]">
           {closed ? (
             <div className="flex flex-col gap-2">
               <div className="flex gap-2">

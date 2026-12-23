@@ -305,7 +305,7 @@ function Trabajos() {
   const totalCompleted = regularJobs.filter((j) => j.status === "terminado").length;
 
   return (
-    <main className="min-h-screen px-4 sm:px-6 md:px-8 safe-top safe-bottom max-w-5xl w-full mx-auto pb-16">
+    <main className="min-h-screen px-4 sm:px-6 lg:px-8 safe-top safe-bottom max-w-[1600px] w-full mx-auto pb-24 lg:pb-16">
       <header className="py-3 flex items-center justify-between">
         <Link
           to="/maquinas"

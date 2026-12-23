@@ -662,11 +662,11 @@ function AveriasPage() {
   };
 
   return (
-    <main className="min-h-screen bg-hero px-4 sm:px-6 md:px-8 safe-top safe-bottom max-w-5xl w-full mx-auto pb-14">
+    <main className="min-h-screen bg-hero px-4 sm:px-6 lg:px-8 safe-top safe-bottom max-w-[1600px] w-full mx-auto pb-24 lg:pb-14">
       {/* Header */}
       <header className="py-3">
         <div className="flex items-center justify-between">
-          <img src={logo.url} alt="Gruper" width={1076} height={343} className="h-8 sm:h-9 w-auto" />
+          <img src={logo.url} alt="Gruper" width={1076} height={343} className="h-8 sm:h-9 w-auto lg:hidden" />
           <div className="flex items-center gap-2">
             <SettingsDropdown />
             <Link

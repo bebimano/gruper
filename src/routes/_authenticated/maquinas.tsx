@@ -295,7 +295,7 @@ function Machines() {
         </header>
 
         {/* ÁREA DE CONTENIDO */}
-        <main className="flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-6 xl:px-8 pt-4 lg:pt-6 pb-28 lg:pb-24 space-y-5">
+        <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 pb-28 lg:pb-24 space-y-5">
           {/* Hero escritorio */}
           <div className="hidden lg:block">
             <GreetingWeatherCard
