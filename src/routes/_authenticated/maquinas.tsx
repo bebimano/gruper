@@ -12,7 +12,6 @@ import {
   Wrench,
   AlertTriangle,
   Activity,
-  ClipboardList,
   History,
   Gauge,
   CheckCircle2,
@@ -54,10 +53,7 @@ import {
   formatGreetingName,
   getGreetingData,
 } from "@/components/GreetingWeatherCard";
-import {
-  SettingsDropdown,
-  SETTINGS_SUBMENUS,
-} from "@/components/SettingsDropdown";
+import { MobileSettingsSheet } from "@/components/MobileSettingsSheet";
 import { MachineHistoryDialog } from "@/components/MachineHistoryDialog";
 import { AppChangelogButton } from "@/components/AppChangelogButton";
 import { cn } from "@/lib/utils";
@@ -126,6 +122,7 @@ function Machines() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterTab, setFilterTab] = useState<"all" | "active" | "maintenance">("all");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
 
   const listDataMachines = useServerFn(listTelemetryMachines);
   const fetchPortalCritical = useServerFn(getMyPortalCriticalComponentsServer);
@@ -212,39 +209,6 @@ function Machines() {
       : "Portal Cliente";
   const initials = (displayName || "G").slice(0, 2).toUpperCase();
 
-  const mainModules = [
-    { to: "/maquinas", icon: LayoutGrid, label: "Dashboard", active: true },
-    ...(canTelemetry
-      ? [{ to: "/telemetria", icon: Activity, label: "Datos de máquinas", active: false }]
-      : []),
-    { to: "/mis-partes", icon: FileText, label: "Mis Partes de Trabajo", active: false },
-    ...(canReports
-      ? [{ to: "/partes", icon: ClipboardList, label: "Gestión de partes", active: false }]
-      : []),
-    { to: "/trabajos", icon: Wrench, label: "Trabajos y SAT", active: false },
-    ...(canAverias
-      ? [{ to: "/averias", icon: AlertTriangle, label: "Averías / Fallos", active: false }]
-      : []),
-  ];
-
-  const adminSidebarCategories: Array<{
-    key: "equipos" | "partes" | "sistema";
-    title: string;
-  }> = [
-    { key: "equipos", title: "Equipos y Clientes" },
-    { key: "partes", title: "Partes y Operaciones" },
-    { key: "sistema", title: "Sistema" },
-  ];
-
-  const getCategoryItems = (cat: "equipos" | "partes" | "sistema") =>
-    SETTINGS_SUBMENUS.filter((s) => {
-      if (s.category !== cat) return false;
-      if (isAdmin) return true;
-      if (s.value === "stock" && canStock) return true;
-      if (s.value === "clients" && canCreateClients) return true;
-      return false;
-    });
-
   const handleOpenSettings = (tab = "machines") => {
     void navigate({ to: "/admin", search: { tab } });
   };
@@ -271,87 +235,7 @@ function Machines() {
     filterTab !== "maintenance" && (!hasCritical || showMachinesView || filterTab === "active");
 
   return (
-    <div className="min-h-screen bg-hero flex w-full">
-      {/* ==================== SIDEBAR ESCRITORIO (lg+) ==================== */}
-      <aside className="hidden lg:flex lg:flex-col w-60 xl:w-64 shrink-0 border-r border-border/70 bg-card/65 backdrop-blur-xl sticky top-0 h-screen overflow-y-auto scrollbar-thin">
-        <div className="px-5 pt-5 pb-4 border-b border-border/60">
-          <Link to="/maquinas" className="inline-flex items-center">
-            <img
-              src={logo.url}
-              alt="Gruper"
-              width={1076}
-              height={343}
-              className="h-9 w-auto"
-            />
-          </Link>
-        </div>
-
-        <nav className="flex-1 px-3 py-4 space-y-5">
-          {/* Módulos principales */}
-          <div className="space-y-1">
-            <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
-              Módulos principales
-            </p>
-            {mainModules.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  className={cn(
-                    "flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition-colors",
-                    item.active
-                      ? "bg-primary/15 text-primary font-semibold border border-primary/25 shadow-2xs"
-                      : "text-foreground/80 hover:bg-muted/70 hover:text-foreground border border-transparent",
-                  )}
-                >
-                  <Icon
-                    className={cn(
-                      "h-4 w-4 shrink-0",
-                      item.active ? "text-primary" : "text-muted-foreground",
-                    )}
-                  />
-                  <span className="truncate">{item.label}</span>
-                </Link>
-              );
-            })}
-          </div>
-
-          {/* Secciones de administración según permisos */}
-          {canSettings &&
-            adminSidebarCategories.map((cat) => {
-              const items = getCategoryItems(cat.key);
-              if (items.length === 0) return null;
-              return (
-                <div key={cat.key} className="space-y-1">
-                  <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground/80">
-                    {cat.title}
-                  </p>
-                  {items.map((sub) => {
-                    const Icon = sub.icon;
-                    return (
-                      <button
-                        key={sub.value}
-                        type="button"
-                        onClick={() => handleOpenSettings(sub.value)}
-                        className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[13px] font-medium text-foreground/75 hover:bg-muted/70 hover:text-foreground transition-colors cursor-pointer text-left"
-                      >
-                        <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        <span className="truncate">{sub.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })}
-        </nav>
-
-        <div className="px-4 py-3 border-t border-border/60 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-          <AboutLink />
-          <ContactLink />
-        </div>
-      </aside>
-
+    <div className="min-h-screen flex flex-col w-full">
       {/* ==================== CONTENIDO PRINCIPAL ==================== */}
       <div className="flex-1 min-w-0 flex flex-col">
         {/* TOPBAR ESCRITORIO (lg+) */}
@@ -372,7 +256,6 @@ function Machines() {
           </div>
 
           <div className="flex items-center gap-2.5">
-            <SettingsDropdown />
             <AppChangelogButton />
             <Button
               variant="outline"
@@ -968,16 +851,6 @@ function Machines() {
           <Wrench className="h-4.5 w-4.5" />
           <span className="text-[10px] font-semibold">SAT</span>
         </Link>
-        {canSettings && (
-          <button
-            type="button"
-            onClick={() => handleOpenSettings("machines")}
-            className="flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors cursor-pointer"
-          >
-            <Settings className="h-4.5 w-4.5" />
-            <span className="text-[10px] font-semibold">Ajustes</span>
-          </button>
-        )}
       </nav>
 
       {/* ==================== TAB BAR INFERIOR MÓVIL (< lg) ==================== */}
@@ -1049,8 +922,13 @@ function Machines() {
           {canSettings ? (
             <button
               type="button"
-              onClick={() => handleOpenSettings("machines")}
-              className="flex flex-col items-center justify-center gap-1 h-full text-muted-foreground hover:text-primary cursor-pointer transition-colors"
+              onClick={() => setMobileSettingsOpen(true)}
+              className={cn(
+                "flex flex-col items-center justify-center gap-1 h-full cursor-pointer transition-colors",
+                mobileSettingsOpen
+                  ? "text-primary"
+                  : "text-muted-foreground hover:text-primary",
+              )}
             >
               <Settings className="h-5 w-5" />
               <span className="text-[10px] font-semibold">Ajustes</span>
@@ -1066,6 +944,11 @@ function Machines() {
           )}
         </div>
       </nav>
+
+      <MobileSettingsSheet
+        open={mobileSettingsOpen}
+        onClose={() => setMobileSettingsOpen(false)}
+      />
 
       <MachineHistoryDialog
         machine={historyMachine}

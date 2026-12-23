@@ -265,7 +265,7 @@ export function SettingsDropdown({
           aria-label="Menú de ajustes y administración"
           title="Ajustes y administración"
           className={cn(
-            "group rounded-xl border border-border/80 bg-card h-9 sm:h-10 px-2.5 sm:px-3.5 text-xs sm:text-sm font-semibold shadow-2xs hover:border-primary/50 hover:bg-muted hover:text-primary active:scale-95 transition-all cursor-pointer gap-1.5 sm:gap-2 inline-flex items-center shrink-0",
+            "lg:hidden group rounded-xl border border-border/80 bg-card h-9 sm:h-10 px-2.5 sm:px-3.5 text-xs sm:text-sm font-semibold shadow-2xs hover:border-primary/50 hover:bg-muted hover:text-primary active:scale-95 transition-all cursor-pointer gap-1.5 sm:gap-2 inline-flex items-center shrink-0",
             open && "border-primary/50 bg-muted/80 text-primary shadow-xs",
             className
           )}
