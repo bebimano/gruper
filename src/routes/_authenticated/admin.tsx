@@ -31,6 +31,9 @@ import {
   Wand2,
   FolderKanban,
   Gauge,
+  Hash,
+  UserCheck,
+  AtSign,
 } from "lucide-react";
 import { GreetingWeatherCard } from "@/components/GreetingWeatherCard";
 import { SettingsDropdown } from "@/components/SettingsDropdown";
@@ -147,6 +150,9 @@ const ADMIN_TABS = [
   { value: "critical_components", label: "Horas de vida útil", icon: Gauge },
   { value: "client_reports", label: "Partes por cliente", icon: Building2 },
   { value: "reports", label: "Partes", icon: FileText },
+  { value: "worker_initials", label: "Iniciales trabajadores", icon: UserCheck },
+  { value: "worker_numbering", label: "Numeración de partes", icon: Hash },
+  { value: "report_emails", label: "Correos fijos y clientes", icon: AtSign },
   { value: "reminders", label: "Avisos de partes", icon: BellRing },
   { value: "keyword_detection", label: "Detección automática de palabras", icon: Wand2 },
   { value: "averias", label: "Averías", icon: AlertTriangle },
@@ -242,9 +248,6 @@ function Admin() {
         <TabsContent value="machines"><MachinesAdmin /></TabsContent>
         <TabsContent value="clients">
           <ClientsAdmin myId={me.data.id} />
-          <div className="mt-6">
-            <WorkerInitialsAdmin />
-          </div>
         </TabsContent>
         <TabsContent value="daily_jobs"><DailyWorkSummaryAdmin /></TabsContent>
         <TabsContent value="equipment"><div className="mt-4"><ClientEquipmentAdmin /></div></TabsContent>
@@ -259,13 +262,24 @@ function Admin() {
               <p className="text-sm text-muted-foreground">Activa "Partes de trabajo" en cada cliente desde la pestaña Usuarios. Los administradores tienen acceso automático a todos los partes.</p>
               <Button asChild variant="outline" className="w-full"><Link to="/partes"><FileText /> Ver todos los partes</Link></Button>
             </div>
-            <VehiclesAdmin />
-            <WorkerInitialsAdmin />
-            <WorkerReportConfigAdmin />
             <EditRequests />
+          </div>
+        </TabsContent>
+        <TabsContent value="worker_initials">
+          <div className="mt-4">
+            <WorkerInitialsAdmin />
+          </div>
+        </TabsContent>
+        <TabsContent value="worker_numbering">
+          <div className="mt-4 space-y-4">
+            <WorkerReportConfigAdmin />
+            <ReportNumberAdmin />
+          </div>
+        </TabsContent>
+        <TabsContent value="report_emails">
+          <div className="mt-4 space-y-4">
             <FixedEmailsAdmin />
             <ReportContactsAdmin />
-            <ReportNumberAdmin />
           </div>
         </TabsContent>
         <TabsContent value="vehicles">

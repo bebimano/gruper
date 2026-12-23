@@ -21,6 +21,9 @@ import {
   Gauge,
   ArrowRight,
   Sparkles,
+  Hash,
+  UserCheck,
+  AtSign,
 } from "lucide-react";
 import { useMe } from "@/lib/useRole";
 import { Button } from "@/components/ui/button";
@@ -115,6 +118,27 @@ export const SETTINGS_SUBMENUS: SettingsSubmenuItem[] = [
     label: "Partes",
     description: "Todos los partes de trabajo SAT",
     icon: FileText,
+    category: "partes",
+  },
+  {
+    value: "worker_initials",
+    label: "Iniciales trabajadores",
+    description: "Iniciales asignadas para cada técnico",
+    icon: UserCheck,
+    category: "partes",
+  },
+  {
+    value: "worker_numbering",
+    label: "Numeración de partes",
+    description: "Configuración por trabajador y contadores",
+    icon: Hash,
+    category: "partes",
+  },
+  {
+    value: "report_emails",
+    label: "Correos fijos y clientes",
+    description: "Correos fijos de copia y direcciones de clientes",
+    icon: AtSign,
     category: "partes",
   },
   {
