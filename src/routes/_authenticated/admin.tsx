@@ -32,7 +32,6 @@ import {
   FolderKanban,
   Gauge,
   Hash,
-  UserCheck,
   AtSign,
 } from "lucide-react";
 import { GreetingWeatherCard } from "@/components/GreetingWeatherCard";
