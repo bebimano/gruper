@@ -1,15 +1,17 @@
 import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Sun, Sunset, Moon, Clock, Thermometer, Droplets } from "lucide-react";
+import { Sun, Sunset, Moon } from "lucide-react";
 
 interface GreetingWeatherCardProps {
   userName?: string;
   subtitle?: string;
   badge?: React.ReactNode;
+  actions?: React.ReactNode;
+  compact?: boolean;
 }
 
 /** Obtiene el saludo correspondiente a la hora del día */
-function getGreetingData(): { greeting: string; period: "dia" | "tarde" | "noche" } {
+export function getGreetingData(): { greeting: string; period: "dia" | "tarde" | "noche" } {
   const hour = new Date().getHours();
   if (hour >= 6 && hour < 14) {
     return { greeting: "Buenos días", period: "dia" };
@@ -21,7 +23,7 @@ function getGreetingData(): { greeting: string; period: "dia" | "tarde" | "noche
 }
 
 /** Formatea el nombre con mayúsculas iniciales */
-function formatName(raw?: string): string {
+export function formatGreetingName(raw?: string): string {
   if (!raw) return "";
   return raw
     .trim()
@@ -30,27 +32,99 @@ function formatName(raw?: string): string {
     .join(" ");
 }
 
+function CircularGauge({
+  value,
+  label,
+  percent,
+  strokeColor,
+  size = "md",
+}: {
+  value: string;
+  label?: string;
+  percent: number;
+  strokeColor: string;
+  size?: "sm" | "md";
+}) {
+  const clamped = Math.max(0.08, Math.min(1, percent));
+  const dim = size === "sm" ? 46 : 64;
+  const r = size === "sm" ? 19 : 26;
+  const stroke = size === "sm" ? 3 : 3.5;
+  const circ = 2 * Math.PI * r;
+  const offset = circ * (1 - clamped);
+
+  return (
+    <div className="flex flex-col items-center gap-1 shrink-0">
+      <div
+        className="relative flex items-center justify-center"
+        style={{ width: dim, height: dim }}
+      >
+        <svg
+          width={dim}
+          height={dim}
+          viewBox={`0 0 ${dim} ${dim}`}
+          className="-rotate-90"
+        >
+          <circle
+            cx={dim / 2}
+            cy={dim / 2}
+            r={r}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={stroke}
+            className="text-muted/70"
+          />
+          <circle
+            cx={dim / 2}
+            cy={dim / 2}
+            r={r}
+            fill="none"
+            stroke={strokeColor}
+            strokeWidth={stroke}
+            strokeLinecap="round"
+            strokeDasharray={circ}
+            strokeDashoffset={offset}
+            className="transition-all duration-700"
+          />
+        </svg>
+        <span
+          className={`absolute font-bold font-mono text-foreground leading-none ${
+            size === "sm" ? "text-[11px]" : "text-xs sm:text-sm"
+          }`}
+        >
+          {value}
+        </span>
+      </div>
+      {label && (
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {label}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function GreetingWeatherCard({
   userName,
   subtitle,
   badge,
+  actions,
+  compact = false,
 }: GreetingWeatherCardProps) {
   const queryClient = useQueryClient();
-  // Reloj en tiempo real
-  const [currentTime, setCurrentTime] = useState(() => {
-    const now = new Date();
-    return now.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
-  });
+
+  const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      const now = new Date();
-      setCurrentTime(now.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }));
-    }, 30_000);
+    const timer = setInterval(() => setNow(new Date()), 30_000);
     return () => clearInterval(timer);
   }, []);
 
-  // Clima (temperatura y humedad)
+  const currentTime = now.toLocaleTimeString("es-ES", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const hourPercent = (now.getHours() * 60 + now.getMinutes()) / (24 * 60);
+
   const [weather, setWeather] = useState<{
     temperature: number | null;
     humidity: number | null;
@@ -74,8 +148,14 @@ export function GreetingWeatherCard({
             if (!res.ok) throw new Error("Clima no disponible");
             const result = await res.json();
             return {
-              temperature: typeof result.current?.temperature_2m === "number" ? Math.round(result.current.temperature_2m) : null,
-              humidity: typeof result.current?.relative_humidity_2m === "number" ? Math.round(result.current.relative_humidity_2m) : null,
+              temperature:
+                typeof result.current?.temperature_2m === "number"
+                  ? Math.round(result.current.temperature_2m)
+                  : null,
+              humidity:
+                typeof result.current?.relative_humidity_2m === "number"
+                  ? Math.round(result.current.relative_humidity_2m)
+                  : null,
             };
           },
         });
@@ -85,7 +165,6 @@ export function GreetingWeatherCard({
       }
     };
 
-    // Usar coordenadas en caché de sesión si ya se obtuvieron para evitar despertar el GPS en cada pantalla
     let hasCachedCoords = false;
     try {
       const cached = sessionStorage.getItem("gruper_geo_coords");
@@ -99,7 +178,6 @@ export function GreetingWeatherCard({
     } catch {}
 
     if (!hasCachedCoords) {
-      // Coordenadas base (Comunidad Valenciana / l'Alcúdia)
       fetchWeather(39.19, -0.54);
 
       if (typeof window !== "undefined" && "geolocation" in navigator) {
@@ -108,17 +186,18 @@ export function GreetingWeatherCard({
             try {
               sessionStorage.setItem(
                 "gruper_geo_coords",
-                JSON.stringify({ lat: pos.coords.latitude, lon: pos.coords.longitude })
+                JSON.stringify({
+                  lat: pos.coords.latitude,
+                  lon: pos.coords.longitude,
+                }),
               );
             } catch {}
             if (isMounted) {
               fetchWeather(pos.coords.latitude, pos.coords.longitude);
             }
           },
-          () => {
-            // Fallback predeterminado ya cargado
-          },
-          { timeout: 8000, maximumAge: 15 * 60_000 }
+          () => {},
+          { timeout: 8000, maximumAge: 15 * 60_000 },
         );
       }
     }
@@ -134,76 +213,111 @@ export function GreetingWeatherCard({
   }, [queryClient]);
 
   const { greeting, period } = getGreetingData();
-  const formattedName = formatName(userName);
+  const formattedName = formatGreetingName(userName);
+  const tempPercent =
+    weather.temperature !== null ? Math.max(0.08, Math.min(1, (weather.temperature + 5) / 45)) : 0.3;
+  const humPercent =
+    weather.humidity !== null ? Math.max(0.08, Math.min(1, weather.humidity / 100)) : 0.3;
+
+  const PeriodIcon = period === "dia" ? Sun : period === "tarde" ? Sunset : Moon;
+
+  if (compact) {
+    return (
+      <div className="rounded-2xl border border-border/80 bg-card/85 backdrop-blur-xl px-3.5 py-3 shadow-xs">
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary shrink-0 border border-primary/20">
+              <PeriodIcon className="h-4.5 w-4.5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-sm font-bold tracking-tight text-foreground leading-tight truncate">
+                {greeting}
+                {formattedName ? `, ${formattedName}` : ""}
+              </h1>
+              {subtitle && (
+                <p className="text-[11px] text-muted-foreground truncate mt-0.5">
+                  {subtitle}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <CircularGauge
+              size="sm"
+              value={currentTime}
+              percent={hourPercent}
+              strokeColor="#818cf8"
+            />
+            <CircularGauge
+              size="sm"
+              value={weather.temperature !== null ? `${weather.temperature}°C` : "--°"}
+              percent={tempPercent}
+              strokeColor="#34d399"
+            />
+            <CircularGauge
+              size="sm"
+              value={weather.humidity !== null ? `${weather.humidity}%` : "--%"}
+              percent={humPercent}
+              strokeColor="#259ffd"
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="rounded-3xl border border-border/80 bg-card/85 backdrop-blur p-5 sm:p-6 shadow-xs">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-5">
-        <div className="flex items-center gap-3.5 sm:gap-4 min-w-0 flex-1">
-          <div className="flex h-12 w-12 sm:h-14 sm:w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary shrink-0 shadow-2xs border border-primary/20">
-            {period === "dia" ? (
-              <Sun className="h-6 w-6 sm:h-7 sm:w-7" />
-            ) : period === "tarde" ? (
-              <Sunset className="h-6 w-6 sm:h-7 sm:w-7" />
-            ) : (
-              <Moon className="h-6 w-6 sm:h-7 sm:w-7" />
-            )}
+    <div className="rounded-3xl border border-border/80 bg-card/80 backdrop-blur-xl px-5 sm:px-7 py-5 sm:py-6 shadow-xs">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5">
+        <div className="flex items-center gap-4 min-w-0 flex-1">
+          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary shrink-0 border border-primary/25 shadow-[0_0_24px_rgba(37,159,253,0.18)]">
+            <PeriodIcon className="h-7 w-7" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-foreground truncate">
-                {greeting}{formattedName ? `, ${formattedName}` : ""}
+              <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-foreground truncate">
+                {greeting}
+                {formattedName ? `, ${formattedName}` : ""}
               </h1>
               {badge}
             </div>
             {subtitle && (
-              <p className="text-xs sm:text-sm text-muted-foreground mt-0.5 sm:mt-1 leading-relaxed">
+              <p className="text-xs sm:text-sm text-muted-foreground mt-1 leading-relaxed">
                 {subtitle}
               </p>
             )}
           </div>
         </div>
 
-        {/* Widget en la esquina centrado: Hora, Temperatura y Humedad */}
-        <div className="flex items-center justify-center shrink-0 self-center md:self-auto pt-3 md:pt-0 border-t md:border-t-0 border-border/60 w-full md:w-auto">
-          <div className="flex items-center gap-3 sm:gap-4 bg-muted/40 border border-border/80 rounded-2xl px-4 py-2.5 shadow-2xs">
-            {/* Hora */}
-            <div className="flex flex-col items-center min-w-[54px]">
-              <span className="flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                <Clock className="h-3 w-3 text-primary" />
-                <span>Hora</span>
-              </span>
-              <span className="text-base sm:text-lg font-bold text-foreground font-mono mt-0.5">
-                {currentTime}
-              </span>
-            </div>
-
-            <div className="h-7 w-px bg-border/80" />
-
-            {/* Temperatura */}
-            <div className="flex flex-col items-center min-w-[54px]">
-              <span className="flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                <Thermometer className="h-3 w-3 text-primary" />
-                <span>Temp.</span>
-              </span>
-              <span className="text-base sm:text-lg font-bold text-foreground mt-0.5">
-                {weather.temperature !== null ? `${weather.temperature}°C` : "--°C"}
-              </span>
-            </div>
-
-            <div className="h-7 w-px bg-border/80" />
-
-            {/* Humedad */}
-            <div className="flex flex-col items-center min-w-[54px]">
-              <span className="flex items-center gap-1 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                <Droplets className="h-3 w-3 text-primary" />
-                <span>Humedad</span>
-              </span>
-              <span className="text-base sm:text-lg font-bold text-foreground mt-0.5">
-                {weather.humidity !== null ? `${weather.humidity}%` : "--%"}
-              </span>
-            </div>
+        <div className="flex flex-wrap items-center justify-between xl:justify-end gap-5 sm:gap-7">
+          {/* Tres medidores circulares estilo Apple */}
+          <div className="flex items-center gap-4 sm:gap-5">
+            <CircularGauge
+              value={currentTime}
+              label="Hora"
+              percent={hourPercent}
+              strokeColor="#818cf8"
+            />
+            <CircularGauge
+              value={weather.temperature !== null ? `${weather.temperature}°C` : "--°C"}
+              label="Temp."
+              percent={tempPercent}
+              strokeColor="#34d399"
+            />
+            <CircularGauge
+              value={weather.humidity !== null ? `${weather.humidity}%` : "--%"}
+              label="Humedad"
+              percent={humPercent}
+              strokeColor="#259ffd"
+            />
           </div>
+
+          {actions && (
+            <div className="flex flex-col gap-2 min-w-[165px]">
+              {actions}
+            </div>
+          )}
         </div>
       </div>
     </div>
