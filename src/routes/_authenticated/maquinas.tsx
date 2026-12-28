@@ -282,6 +282,22 @@ function Machines() {
 
         {/* ÁREA DE CONTENIDO */}
         <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 pb-28 lg:pb-12 space-y-5">
+          {/* Hero escritorio moderno y minimalista (sin botones de Nuevo Parte / Reportar Avería) */}
+          <div className="hidden lg:block">
+            <GreetingWeatherCard
+              userName={me.data?.username}
+              subtitle={
+                machinesCount === 0 && !machines.isLoading
+                  ? "Actualmente no tienes máquinas con pantalla remota asignadas a tu cuenta."
+                  : machinesCount === 1
+                    ? "Tienes 1 máquina disponible para acceso y control en tiempo real."
+                    : machinesCount > 1
+                      ? `Tienes ${machinesCount} máquinas disponibles para acceso y control en tiempo real.`
+                      : "Selecciona una máquina o gestiona tus trabajos e incidencias."
+              }
+            />
+          </div>
+
           {/* Hero compacto móvil */}
           <div className="lg:hidden space-y-3.5">
             <GreetingWeatherCard
