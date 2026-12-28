@@ -238,34 +238,20 @@ function Machines() {
     <div className="min-h-screen flex flex-col w-full">
       {/* ==================== CONTENIDO PRINCIPAL ==================== */}
       <div className="flex-1 min-w-0 flex flex-col">
-        {/* TOPBAR ESCRITORIO (lg+) */}
-        <header className="hidden lg:flex items-center justify-between h-16 px-6 xl:px-8 border-b border-border/70 bg-card/55 backdrop-blur-xl sticky top-0 z-30">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary border border-primary/25 font-bold text-xs">
-              {initials}
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-foreground truncate leading-tight">
-                {greeting}
-                {displayName ? `, ${displayName}` : ""}
-              </p>
-              <p className="text-[11px] text-muted-foreground truncate leading-tight">
-                {roleLabel}
-              </p>
-            </div>
+        {/* TOPBAR ESCRITORIO (lg+) — limpio, el usuario y salir viven al pie de la barra lateral */}
+        <header className="hidden lg:flex items-center justify-between h-14 px-6 lg:px-8 border-b border-border/60 bg-card/45 backdrop-blur-xl sticky top-0 z-30">
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-foreground truncate leading-tight">
+              {greeting}
+              {displayName ? `, ${displayName}` : ""}
+            </p>
+            <p className="text-[11px] text-muted-foreground truncate leading-tight">
+              {roleLabel}
+            </p>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <AppChangelogButton />
-            <Button
-              variant="outline"
-              onClick={logout}
-              aria-label="Cerrar sesión"
-              className="rounded-xl border border-border/80 bg-card h-9 sm:h-10 px-3.5 text-xs sm:text-sm font-semibold shadow-2xs hover:border-destructive/40 hover:text-destructive hover:bg-destructive/10 active:scale-95 transition-all text-muted-foreground cursor-pointer gap-2"
-            >
-              <LogOut className="h-4 w-4" />
-              <span>Salir</span>
-            </Button>
           </div>
         </header>
 
