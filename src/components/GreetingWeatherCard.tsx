@@ -46,9 +46,9 @@ function CircularGauge({
   size?: "sm" | "md";
 }) {
   const clamped = Math.max(0.08, Math.min(1, percent));
-  const dim = size === "sm" ? 46 : 64;
-  const r = size === "sm" ? 19 : 26;
-  const stroke = size === "sm" ? 3 : 3.5;
+  const dim = size === "sm" ? 42 : 52;
+  const r = size === "sm" ? 17.5 : 22;
+  const stroke = 2.5;
   const circ = 2 * Math.PI * r;
   const offset = circ * (1 - clamped);
 
@@ -71,7 +71,7 @@ function CircularGauge({
             fill="none"
             stroke="currentColor"
             strokeWidth={stroke}
-            className="text-muted/70"
+            className="text-muted/50"
           />
           <circle
             cx={dim / 2}
@@ -87,15 +87,15 @@ function CircularGauge({
           />
         </svg>
         <span
-          className={`absolute font-bold font-mono text-foreground leading-none ${
-            size === "sm" ? "text-[11px]" : "text-xs sm:text-sm"
+          className={`absolute font-semibold font-mono text-foreground leading-none ${
+            size === "sm" ? "text-[10px]" : "text-[11px]"
           }`}
         >
           {value}
         </span>
       </div>
       {label && (
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <span className="text-[9px] font-medium uppercase tracking-widest text-muted-foreground/80">
           {label}
         </span>
       )}
@@ -223,14 +223,14 @@ export function GreetingWeatherCard({
 
   if (compact) {
     return (
-      <div className="rounded-2xl border border-border/80 bg-card/85 backdrop-blur-xl px-3.5 py-3 shadow-xs">
+      <div className="rounded-2xl border border-border/50 bg-card/55 backdrop-blur-md px-3.5 py-2.5">
         <div className="flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary shrink-0 border border-primary/20">
-              <PeriodIcon className="h-4.5 w-4.5" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary shrink-0">
+              <PeriodIcon className="h-4 w-4" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-sm font-bold tracking-tight text-foreground leading-tight truncate">
+              <h1 className="text-sm font-semibold tracking-tight text-foreground leading-tight truncate">
                 {greeting}
                 {formattedName ? `, ${formattedName}` : ""}
               </h1>
@@ -268,31 +268,30 @@ export function GreetingWeatherCard({
   }
 
   return (
-    <div className="rounded-3xl border border-border/80 bg-card/80 backdrop-blur-xl px-5 sm:px-7 py-5 sm:py-6 shadow-xs">
-      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5">
-        <div className="flex items-center gap-4 min-w-0 flex-1">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 text-primary shrink-0 border border-primary/25 shadow-[0_0_24px_rgba(37,159,253,0.18)]">
-            <PeriodIcon className="h-7 w-7" />
+    <div className="rounded-2xl border border-border/50 bg-card/50 backdrop-blur-md px-5 py-4">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5 min-w-0 flex-1">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/10 text-primary shrink-0">
+            <PeriodIcon className="h-5 w-5" />
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-foreground truncate">
+              <h1 className="text-lg sm:text-xl font-semibold tracking-tight text-foreground truncate">
                 {greeting}
                 {formattedName ? `, ${formattedName}` : ""}
               </h1>
               {badge}
             </div>
             {subtitle && (
-              <p className="text-xs sm:text-sm text-muted-foreground mt-1 leading-relaxed">
+              <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
                 {subtitle}
               </p>
             )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between xl:justify-end gap-5 sm:gap-7">
-          {/* Tres medidores circulares estilo Apple */}
-          <div className="flex items-center gap-4 sm:gap-5">
+        <div className="flex flex-wrap items-center justify-between xl:justify-end gap-4 sm:gap-5">
+          <div className="flex items-center gap-3.5 sm:gap-4">
             <CircularGauge
               value={currentTime}
               label="Hora"
@@ -314,7 +313,7 @@ export function GreetingWeatherCard({
           </div>
 
           {actions && (
-            <div className="flex flex-col gap-2 min-w-[165px]">
+            <div className="flex flex-col gap-2 min-w-[155px]">
               {actions}
             </div>
           )}

@@ -281,52 +281,7 @@ function Machines() {
         </header>
 
         {/* ÁREA DE CONTENIDO */}
-        <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 pb-28 lg:pb-24 space-y-5">
-          {/* Hero escritorio */}
-          <div className="hidden lg:block">
-            <GreetingWeatherCard
-              userName={me.data?.username}
-              subtitle={
-                machinesCount === 0 && !machines.isLoading
-                  ? "Actualmente no tienes máquinas con pantalla remota asignadas a tu cuenta."
-                  : machinesCount === 1
-                    ? "Tienes 1 máquina disponible para acceso y control en tiempo real."
-                    : machinesCount > 1
-                      ? `Tienes ${machinesCount} máquinas disponibles para acceso y control en tiempo real.`
-                      : "Selecciona una máquina o gestiona tus trabajos e incidencias."
-              }
-              actions={
-                canReports || canAverias ? (
-                  <>
-                    {canReports && (
-                      <Button
-                        asChild
-                        className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold h-10 px-4 shadow-xs cursor-pointer gap-2 justify-center"
-                      >
-                        <Link to="/partes">
-                          <Plus className="h-4 w-4" />
-                          Nuevo Parte
-                        </Link>
-                      </Button>
-                    )}
-                    {canAverias && (
-                      <Button
-                        asChild
-                        variant="outline"
-                        className="rounded-xl border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400 hover:bg-amber-500/20 hover:border-amber-500 font-semibold h-10 px-4 cursor-pointer gap-2 justify-center"
-                      >
-                        <Link to="/averias">
-                          <AlertTriangle className="h-4 w-4" />
-                          Reportar Avería
-                        </Link>
-                      </Button>
-                    )}
-                  </>
-                ) : undefined
-              }
-            />
-          </div>
-
+        <main className="flex-1 w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 lg:pt-6 pb-28 lg:pb-12 space-y-5">
           {/* Hero compacto móvil */}
           <div className="lg:hidden space-y-3.5">
             <GreetingWeatherCard
@@ -799,45 +754,6 @@ function Machines() {
           </footer>
         </main>
       </div>
-
-      {/* ==================== DOCK FLOTANTE ESCRITORIO (lg+) ==================== */}
-      <nav
-        aria-label="Accesos rápidos"
-        className="hidden lg:flex items-center gap-1 fixed bottom-5 left-1/2 lg:left-[calc(50%+120px)] xl:left-[calc(50%+128px)] -translate-x-1/2 z-30 rounded-2xl border border-border/80 bg-card/80 backdrop-blur-xl px-2.5 py-2 shadow-xl"
-      >
-        {canTelemetry && (
-          <Link
-            to="/telemetria"
-            className="flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
-          >
-            <Activity className="h-4.5 w-4.5" />
-            <span className="text-[10px] font-semibold">Datos</span>
-          </Link>
-        )}
-        <Link
-          to={canReports ? "/partes" : "/mis-partes"}
-          className="flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
-        >
-          <FileText className="h-4.5 w-4.5" />
-          <span className="text-[10px] font-semibold">Partes</span>
-        </Link>
-        {canAverias && (
-          <Link
-            to="/averias"
-            className="flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-muted-foreground hover:text-amber-500 hover:bg-amber-500/10 transition-colors"
-          >
-            <AlertTriangle className="h-4.5 w-4.5" />
-            <span className="text-[10px] font-semibold">Averías</span>
-          </Link>
-        )}
-        <Link
-          to="/trabajos"
-          className="flex flex-col items-center gap-1 px-4 py-1.5 rounded-xl text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
-        >
-          <Wrench className="h-4.5 w-4.5" />
-          <span className="text-[10px] font-semibold">SAT</span>
-        </Link>
-      </nav>
 
       {/* ==================== TAB BAR INFERIOR MÓVIL (< lg) ==================== */}
       <nav
